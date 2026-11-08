@@ -34,7 +34,9 @@ lines with `println` or `\n` (not `%n`); read and write files as UTF-8 explicitl
 - Javadoc on every public type and member; a `package-info.java` per package.
 - Commands only parse arguments and render; logic lives in `analysis`, `changes`, `portfolio` and `feed`, returns
   records and is covered by tests.
-- New behaviour comes with a JUnit test; changes to the CSV format update `docs/changes-csv.md` and the skill.
+- New behaviour comes with a JUnit test; changes to the CSV format or to a command update `docs/changes-csv.md`,
+  `docs/usage.md` and the skills.
+- Names follow the Portfolio Performance app, one word per concept (see the table in `docs/usage.md`).
 
 ## License of contributions
 

@@ -23,7 +23,7 @@ public final class Fixtures {
   /**
    * EUR client with deposit accounts {@code Cash A} and {@code Cash B}, securities accounts {@code Depot} and
    * {@code Depot 2} (both referencing Cash A), securities {@code Alpha Fund  } (trailing blanks, ISIN, MANUAL feed,
-   * price 50 on 2025-01-02), {@code Beta} (ticker BETA, price 10) and two securities both named {@code Twin}.
+   * quote 50 on 2025-01-02), {@code Beta} (ticker BETA, quote 10) and two securities both named {@code Twin}.
    */
   public static Client client() {
     final var client = new Client();

@@ -5,7 +5,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 
 /**
- * How numbers are printed in text output: money with 2 decimals, prices with 4, shares with 4 (or 8 with
+ * How numbers are printed in text output: money with 2 decimals, quotes with 4, shares with 4 (or 8 with
  * {@code --precise}). JSON output always carries the exact values.
  *
  * @param shareDecimals decimal places used for shares
@@ -31,8 +31,8 @@ public record NumberStyle(int shareDecimals) {
     return format(value, shareDecimals);
   }
 
-  /** A unit price with 4 decimals ({@code -} for null). */
-  public String price(final BigDecimal value) {
+  /** A unit quote with 4 decimals ({@code -} for null). */
+  public String quote(final BigDecimal value) {
     return format(value, 4);
   }
 

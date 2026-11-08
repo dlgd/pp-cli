@@ -20,7 +20,7 @@ import ppcli.cli.CliException;
  * in a user-defined percentage attribute type named {@value #CONTRACT_FEE_NAME}, one per kind of account.
  */
 public final class AccountAttributes {
-  /** Key of the contract fee in {@code SetAccount} rows and in {@code pp cmp}. */
+  /** Key of the contract fee in {@code SetAccount} rows and in {@code pp diff}. */
   public static final String CONTRACT_FEE = "contractFee";
   /** Name of the attribute type holding the contract fee, as PP's settings show it. */
   public static final String CONTRACT_FEE_NAME = "Contract fee";

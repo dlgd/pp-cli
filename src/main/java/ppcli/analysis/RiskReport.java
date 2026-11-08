@@ -18,8 +18,8 @@ import ppcli.portfolio.Valuation;
 
 /**
  * Risk figures of a selection of accounts ({@code pp risk}) from PP's {@link PerformanceIndex}, as in the app's
- * performance chart and widgets: volatility and semi-deviation of the daily returns, maximum drawdown with its dates,
- * longest drawdown and longest recovery.
+ * performance chart and widgets: volatility and semideviation of the daily returns, maximum drawdown with its dates,
+ * maximum drawdown duration and longest recovery.
  */
 public final class RiskReport {
   private static final int RATE_SCALE = 6;
@@ -50,23 +50,23 @@ public final class RiskReport {
    * @param volatility PP's volatility: standard deviation of the daily log returns (trading days while invested)
    *     scaled to the whole period, as a fraction
    * @param volatilityAnnualized the same scaled to one year (× √(365.25 / days of the period))
-   * @param semiDeviation PP's semi-deviation: like the volatility, over the returns below the average
-   * @param semiDeviationAnnualized the same scaled to one year
+   * @param semideviation PP's semideviation: like the volatility, over the returns below the average
+   * @param semideviationAnnualized the same scaled to one year
    * @param maxDrawdown largest fall from a peak of the TTWROR index, as a positive fraction
    * @param maxDrawdownSpan from that peak to the following trough
-   * @param longestDrawdown longest time spent below a previous peak
+   * @param maxDrawdownDuration longest time spent below a previous peak (PP's maximum drawdown duration)
    * @param longestRecovery longest time from a trough back to the previous peak
    */
   public record Row(String label, LocalDate start, LocalDate end, BigDecimal ttwror, BigDecimal volatility,
-      BigDecimal volatilityAnnualized, BigDecimal semiDeviation, BigDecimal semiDeviationAnnualized,
-      BigDecimal maxDrawdown, Span maxDrawdownSpan, Span longestDrawdown, Span longestRecovery) {}
+      BigDecimal volatilityAnnualized, BigDecimal semideviation, BigDecimal semideviationAnnualized,
+      BigDecimal maxDrawdown, Span maxDrawdownSpan, Span maxDrawdownDuration, Span longestRecovery) {}
 
   /**
    * The report.
    *
    * @param periods one row per period (a single row without a split)
    * @param total the whole range, computed on its own
-   * @param warnings problems PP reported while computing (missing prices, ...)
+   * @param warnings problems PP reported while computing (missing quotes, ...)
    */
   public record Result(List<Row> periods, Row total, List<String> warnings) {}
 
@@ -105,16 +105,16 @@ public final class RiskReport {
   public static void print(final Result r, final PrintStream out) {
     out.println("== risk  (PP's figures on daily returns; p.a. = scaled by sqrt(365.25 / days))");
     final var table = TextTable.indented("  ").left("period").right("TTWROR").right("volatility")
-        .right("vol. p.a.").right("semi-dev.").right("semi p.a.").right("max drawdown").left("peak .. trough")
-        .left("longest drawdown").left("longest recovery");
+        .right("vol. p.a.").right("semidev.").right("semi p.a.").right("max drawdown").left("peak .. trough")
+        .left("max drawdown duration").left("longest recovery");
     final var rows = new ArrayList<>(r.periods());
     if (r.periods().size() > 1) {
       rows.add(r.total());
     }
     rows.forEach(p -> table.row(p.label(), percent(p.ttwror()), percent(p.volatility()),
-        percent(p.volatilityAnnualized()), percent(p.semiDeviation()), percent(p.semiDeviationAnnualized()),
+        percent(p.volatilityAnnualized()), percent(p.semideviation()), percent(p.semideviationAnnualized()),
         percent(p.maxDrawdown() == null ? null : p.maxDrawdown().negate()), span(p.maxDrawdownSpan()),
-        span(p.longestDrawdown()), span(p.longestRecovery())));
+        span(p.maxDrawdownDuration()), span(p.longestRecovery())));
     table.print(out, true);
   }
 

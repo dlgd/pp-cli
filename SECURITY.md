@@ -8,8 +8,8 @@ the history. To report a bug, reproduce it with a small made-up file, or describ
 types, transaction types, dates) with invented names and amounts.
 
 pp-cli itself runs locally. It sends no data anywhere, except the quote requests PP's feeds make (Yahoo, FT Markets)
-for `pp feed-test`, `pp lookup`, `pp backfill` and `pp check --feeds`, which carry ISINs or tickers, never holdings or
-amounts.
+for `pp quotes --test-feeds`, `pp search`, `pp backfill` and `pp check --feeds`, which carry ISINs or ticker symbols,
+never holdings or amounts.
 
 ## Reporting a vulnerability
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 package ppcli.command;
 
-import java.nio.file.Path;
+import java.util.List;
 import java.util.Set;
 import ppcli.analysis.Periods;
 import ppcli.analysis.PerformanceReport;
@@ -11,10 +11,8 @@ import ppcli.cli.CliException;
 import ppcli.cli.ExitCode;
 import ppcli.cli.RunContext;
 import ppcli.output.Json;
-import ppcli.portfolio.PortfolioFiles;
-import ppcli.portfolio.Selection;
 
-/** {@code pp risk <xml> <filter|group>}: volatility, semi-deviation and drawdowns of a selection, per period. */
+/** {@code pp risk}: PP's risk indicators of the selected accounts: volatility, semideviation, maximum drawdown. */
 public final class RiskCommand implements Command {
 
   @Override
@@ -23,51 +21,61 @@ public final class RiskCommand implements Command {
   }
 
   @Override
+  public Section section() {
+    return Section.ANALYZE;
+  }
+
+  @Override
   public String synopsis() {
-    return "<xml> <filter|group> [--from d] [--to d] [--by year|quarter|month] [--json]";
+    return "[options]";
   }
 
   @Override
   public String description() {
-    return "risk of matching accounts or of a group: volatility, semi-deviation, max drawdown with its dates";
+    return "risk indicators: volatility, semideviation, maximum drawdown and its duration";
   }
 
   @Override
   public String details() {
     return """
-        PP's PerformanceIndex of the selection (the TTWROR series of pp perf): volatility and semi-deviation of the
-        daily log returns on trading days while invested, scaled to the period as PP shows them, and scaled to a
-        year (x sqrt(365.25 / days of the period)); the maximum drawdown of the TTWROR index with its peak and
-        trough dates, the longest time below a previous peak and the longest recovery. Range and --by as pp perf;
-        the total line is computed on the whole range. Rates are fractions in JSON. Check prices first (pp check):
-        junk or stale prices make volatility and drawdowns meaningless. Warnings from PP go to stderr.""";
+        PP's risk indicators of the selection's TTWROR series (that of pp performance): volatility and
+        semideviation of the daily log returns on trading days while invested, scaled to the period as PP shows
+        them and to a year (x sqrt(365.25 / days of the period)); the maximum drawdown with its peak and trough
+        dates, the maximum drawdown duration and the longest recovery. The total line is computed on the whole
+        period. Rates are fractions in JSON. Check the quotes first (pp check): junk or stale quotes make
+        volatility and drawdowns meaningless. Warnings from PP go to stderr.
+
+        Options:
+        """ + Common.SELECTION_HELP + """
+          --from <date>          start of the reporting period (default: the day before the first transaction)
+          --to <date>            end of the reporting period (default today)
+          --per year|quarter|month  one row per calendar period
+          --format table|json    output format (default table)
+        """.stripTrailing();
   }
 
   @Override
-  public Set<String> flags() {
-    return Set.of("json");
+  public List<String> examples() {
+    return List.of("pp risk --filter \"Retirement\" --per year");
   }
 
   @Override
   public Set<String> options() {
-    return Set.of("from", "to", "by");
+    return Common.with(Common.SELECTION, "from", "to", Common.PER, Common.FORMAT);
   }
 
   @Override
   public ExitCode run(final Args args, final RunContext context) {
-    args.requireAtMost(2);
-    final var client = PortfolioFiles.load(Path.of(args.positional(0, "xml")));
-    final var text = args.positional(1, "filter");
-    final var select = Selection.owners(client, text);
-    if (!Selection.matchesAny(client, select)) {
-      throw CliException.abort("filter '" + text + "' matches no account or securities account");
-    }
+    args.requireAtMost(0);
+    final var format = Common.format(args, Common.Format.JSON);
+    final var client = Common.load(args, context);
+    final var select = Common.select(args, client).owners();
     final var from = args.dateOption("from").or(() -> PerformanceReport.firstTransaction(client, select))
         .orElseThrow(() -> CliException.abort("the selection has no transaction"));
     final var to = args.dateOption("to").orElse(context.today());
     final var result = RiskReport.compute(client, select, from, to,
-        Periods.Split.parse(args.option("by").orElse(null)));
-    if (args.flag("json")) {
+        Periods.Split.parse(args.option(Common.PER).orElse(null), "--per"));
+    if (format == Common.Format.JSON) {
       Json.print(context.out(), result);
     } else {
       RiskReport.print(result, context.out());

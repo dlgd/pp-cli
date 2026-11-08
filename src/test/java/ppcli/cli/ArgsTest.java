@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 
 class ArgsTest {
   private static Args parse(final String... argv) {
-    return Args.parse(List.of(argv), Set.of("json", "yes"), Set.of("from", "topic"));
+    return Args.parse(List.of(argv), Set.of("json", "yes"), Set.of("from", "topic", "file", "per"));
   }
 
   @Test
@@ -28,8 +28,31 @@ class ArgsTest {
   }
 
   @Test
-  void doubleDashAndNegativeLookingValuesArePositionals() {
-    assertEquals(List.of("--", "-1"), parse("--", "-1").positionalsFrom(0));
+  void doubleDashEndsTheOptionsAndNegativeLookingValuesArePositionals() {
+    assertEquals(List.of("-1", "--json"), parse("--", "-1", "--json").positionalsFrom(0));
+    assertEquals(List.of("-1", "-"), parse("-1", "-").positionalsFrom(0));
+  }
+
+  @Test
+  void shortOptionsStandForTheLongOnesTheCommandHas() {
+    final var args = parse("-f", "a.xml", "-y");
+    assertEquals(Optional.of("a.xml"), args.option("file"));
+    assertTrue(args.flag("yes"));
+    assertEquals("unknown option -n", assertThrows(CliException.class, () -> parse("-n")).getMessage());
+    assertEquals("unknown option -q", assertThrows(CliException.class, () -> parse("-q")).getMessage());
+  }
+
+  @Test
+  void unknownOptionsNameTheirReplacementOrAKnownOneClose() {
+    assertEquals("unknown option --by (replaced by --per)", message("--by", "year"));
+    assertEquals("unknown option --fro (did you mean --from?)", message("--fro", "x"));
+    assertEquals("unknown option --topc (did you mean --topic?)", message("--topc"));
+    assertEquals("unknown option --zzz", message("--zzz"));
+    assertEquals("option --from given twice", message("--from", "2025-01-01", "--from=2025-01-02"));
+  }
+
+  private static String message(final String... argv) {
+    return assertThrows(CliException.class, () -> parse(argv)).getMessage();
   }
 
   @Test

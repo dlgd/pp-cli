@@ -36,12 +36,12 @@ public final class Resolver {
   public static TransactionOwner<?> owner(final Client client, final String name) {
     final var all = Stream.<TransactionOwner<?>>concat(client.getAccounts().stream(), client.getPortfolios().stream())
         .toList();
-    return one("account or securities account", all, Labels::owner, name);
+    return one("deposit account or securities account", all, Labels::owner, name);
   }
 
-  /** The group (PP client filter) with this exact (trimmed) name. */
-  public static Configuration group(final Client client, final String name) {
-    return one("group", Groups.all(client), Configuration::getName, name);
+  /** The filter (PP's Filter menu) with this exact (trimmed) name. */
+  public static Configuration filter(final Client client, final String name) {
+    return one("filter", Filters.all(client), Configuration::getName, name);
   }
 
   /** By ISIN if given, else by ticker, else by exact trimmed name. */
@@ -88,11 +88,11 @@ public final class Resolver {
         : "taxonomy '" + wanted + "' is ambiguous (" + used.size() + " with assignments), give its id: " + listed);
   }
 
-  /** The transaction with this UUID (as printed by {@code pp txns}), on either side of a cross-entry. */
+  /** The transaction with this UUID (as printed by {@code pp transactions}), on either side of a cross-entry. */
   public static TransactionPair<?> transaction(final Client client, final String uuid) {
     final var wanted = Labels.orEmpty(uuid).strip();
     if (wanted.isEmpty()) {
-      throw CliException.abort("Target must be a transaction UUID (see pp txns)");
+      throw CliException.abort("Target must be a transaction UUID (see pp transactions)");
     }
     final var hits = CrossEntries.everySide(client).stream()
         .filter(p -> wanted.equals(p.getTransaction().getUUID()))
@@ -121,7 +121,8 @@ public final class Resolver {
         })
         .limit(MAX_CANDIDATES)
         .toList();
-    throw CliException.abort("no " + what + " '" + w + "'" + (near.isEmpty() ? "" : "; candidates: " + quoted(near, key)));
+    throw CliException.abort("no " + what + " '" + w + "'" + (near.isEmpty() ? "" : "; candidates: " + quoted(near,
+        key)));
   }
 
   private static <T> String quoted(final List<T> items, final Function<T, String> key) {

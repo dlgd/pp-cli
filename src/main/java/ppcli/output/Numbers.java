@@ -4,13 +4,13 @@ package ppcli.output;
 import java.math.BigDecimal;
 
 /**
- * Converts PP's fixed-point values to exact decimals. PP stores amounts in cents and shares and prices scaled by
+ * Converts PP's fixed-point values to exact decimals. PP stores amounts in cents and shares and quotes scaled by
  * 10^8 ({@code name.abuchen.portfolio.money.Values}).
  */
 public final class Numbers {
   /** Decimal places of an amount (cents). */
   public static final int AMOUNT_SCALE = 2;
-  /** Decimal places of shares and prices. */
+  /** Decimal places of shares and quotes. */
   public static final int SHARE_SCALE = 8;
 
   private Numbers() {}
@@ -25,8 +25,8 @@ public final class Numbers {
     return BigDecimal.valueOf(raw, SHARE_SCALE).stripTrailingZeros();
   }
 
-  /** A price (scaled by 10^8) as an exact decimal without trailing zeros. */
-  public static BigDecimal price(final long raw) {
+  /** A quote (scaled by 10^8) as an exact decimal without trailing zeros. */
+  public static BigDecimal quote(final long raw) {
     return BigDecimal.valueOf(raw, SHARE_SCALE).stripTrailingZeros();
   }
 }

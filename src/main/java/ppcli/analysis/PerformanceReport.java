@@ -43,17 +43,17 @@ public final class PerformanceReport {
    * @param end closing date
    * @param startValue value at the opening date
    * @param endValue value at the closing date
-   * @param transfers net money brought in (positive) or taken out of the selection, see {@code pp flows}
+   * @param netDeposits net money brought in (positive) or taken out of the selection, see {@code pp net-deposits}
    * @param earnings dividends and interest
-   * @param fees fees paid (positive, deducted from the gain)
-   * @param taxes taxes paid (positive, deducted from the gain)
-   * @param gain absolute gain: end value - start value - transfers
+   * @param fees fees paid (positive, deducted from the delta)
+   * @param taxes taxes paid (positive, deducted from the delta)
+   * @param delta absolute gain (PP's delta): end value - start value - net deposits
    * @param ttwror true time-weighted rate of return of the period, as a fraction
    * @param ttwrorAnnualized the same, annualized (null for a period shorter than a year or without a rate)
    * @param irr internal rate of return, annualized, as a fraction (null when PP finds none)
    */
   public record Row(String label, LocalDate start, LocalDate end, BigDecimal startValue, BigDecimal endValue,
-      BigDecimal transfers, BigDecimal earnings, BigDecimal fees, BigDecimal taxes, BigDecimal gain,
+      BigDecimal netDeposits, BigDecimal earnings, BigDecimal fees, BigDecimal taxes, BigDecimal delta,
       BigDecimal ttwror, BigDecimal ttwrorAnnualized, BigDecimal irr) {}
 
   /**
@@ -64,13 +64,15 @@ public final class PerformanceReport {
    *     {@code account} or {@code security} (parts of the selection over the whole range)
    * @param periods one row per period, account or security (a single row without a split)
    * @param total the whole selection and range, computed on its own (rates are not the sum or product of the rows')
-   * @param warnings problems PP reported while computing (missing prices, ...)
+   * @param warnings problems PP reported while computing (missing quotes, ...)
    */
   public record Result(String currency, String by, List<Row> periods, Row total, List<String> warnings) {}
 
   /** How {@link #computeBy} splits a selection. */
   public enum Breakdown {
-    /** One row per selected deposit or securities account, each on its own (its transfers are flows). */
+    /**
+     * One row per selected deposit or securities account, each on its own (its transfers are deposits and removals).
+     */
     ACCOUNT,
     /** One row per security traded in a selected securities account, as PP's performance of a security. */
     SECURITY;
@@ -86,8 +88,8 @@ public final class PerformanceReport {
   }
 
   /**
-   * The default opening date: the day before the first transaction of the selection, so that the first day's flows
-   * count as flows (PP values the opening date end-of-day).
+   * The default opening date: the day before the first transaction of the selection, so that the first day's deposits
+   * count as deposits (PP values the opening date end-of-day).
    */
   public static Optional<LocalDate> firstTransaction(final Client client, final Predicate<TransactionOwner<?>> select) {
     return Stream.<TransactionOwner<?>>concat(client.getAccounts().stream(), client.getPortfolios().stream())
@@ -123,7 +125,7 @@ public final class PerformanceReport {
 
   /**
    * The performance of each account, or of each security, of the selection on {@code from..to}, and of the whole
-   * selection. Accounts and securities without any value or flow in the range are left out.
+   * selection. Accounts and securities without any value or deposit in the range are left out.
    */
   public static Result computeBy(final Client client, final Predicate<TransactionOwner<?>> select,
       final LocalDate from, final LocalDate to, final Breakdown by) {
@@ -146,7 +148,7 @@ public final class PerformanceReport {
           .forEach(s -> rows.add(row(new ClientSecurityFilter(s).filter(filtered), converter, Labels.security(s), from,
               to, warnings)));
     }
-    rows.removeIf(r -> r.startValue().signum() == 0 && r.endValue().signum() == 0 && r.transfers().signum() == 0
+    rows.removeIf(r -> r.startValue().signum() == 0 && r.endValue().signum() == 0 && r.netDeposits().signum() == 0
         && r.earnings().signum() == 0);
     final var total = row(filtered, converter, from + ".." + to, from, to, warnings);
     return new Result(client.getBaseCurrency(), by.name().toLowerCase(Locale.ROOT), List.copyOf(rows), total,
@@ -183,16 +185,16 @@ public final class PerformanceReport {
       case "account", "security" -> r.by();
       default -> "period";
     };
-    final var table = TextTable.indented("  ").left(first).right("start").right("end").right("transfers")
-        .right("earnings").right("fees").right("taxes").right("gain").right("TTWROR").right("TTWROR p.a.")
+    final var table = TextTable.indented("  ").left(first).right("start").right("end").right("net deposits")
+        .right("earnings").right("fees").right("taxes").right("delta").right("TTWROR").right("TTWROR p.a.")
         .right("IRR p.a.");
     final var rows = new ArrayList<>(r.periods());
     if (r.periods().size() > 1 || !first.equals("period")) {
       rows.add(r.total());
     }
     rows.forEach(p -> table.row(p.label(), style.money(p.startValue()), style.money(p.endValue()),
-        style.money(p.transfers()), style.money(p.earnings()), style.money(p.fees()), style.money(p.taxes()),
-        style.money(p.gain()), percent(p.ttwror()), percent(p.ttwrorAnnualized()), percent(p.irr())));
+        style.money(p.netDeposits()), style.money(p.earnings()), style.money(p.fees()), style.money(p.taxes()),
+        style.money(p.delta()), percent(p.ttwror()), percent(p.ttwrorAnnualized()), percent(p.irr())));
     table.print(out, true);
   }
 

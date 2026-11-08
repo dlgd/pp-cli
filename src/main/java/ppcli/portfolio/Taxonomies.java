@@ -86,9 +86,9 @@ public final class Taxonomies {
     return found;
   }
 
-  /** {@code Equity 60%, Bonds > Government 40%}, or {@code (unassigned)}. */
+  /** {@code Equity 60%, Bonds > Government 40%}, or {@code (without classification)}. */
   public static String describe(final List<Assigned> assignments) {
-    return assignments.isEmpty() ? "(unassigned)" : assignments.stream()
+    return assignments.isEmpty() ? "(without classification)" : assignments.stream()
         .map(a -> path(a.category()) + " " + percent(a.assignment().getWeight()))
         .collect(Collectors.joining(", "));
   }

@@ -47,7 +47,7 @@ import ppcli.cli.CliException;
 import ppcli.output.NumberStyle;
 import ppcli.output.Numbers;
 import ppcli.portfolio.AccountAttributes;
-import ppcli.portfolio.Groups;
+import ppcli.portfolio.Filters;
 import ppcli.portfolio.Labels;
 import ppcli.portfolio.Resolver;
 import ppcli.portfolio.SecurityAttributes;
@@ -56,7 +56,7 @@ import ppcli.portfolio.Valuation;
 
 /**
  * Applies the rows of a changes CSV to a {@link Client} in memory: first the {@code Account} and {@code Portfolio}
- * rows, then all others, each group in file order (so a {@code Security} row can be used by later rows, and one CSV
+ * rows, then all others, each filter in file order (so a {@code Security} row can be used by later rows, and one CSV
  * can open an account and fill it). Any invalid row aborts with its line number; the caller saves only when every
  * row applied.
  */
@@ -67,8 +67,8 @@ public final class ChangeApplier {
   private static final Set<AccountTransaction.Type> UNITS_ALLOWED =
       Set.of(AccountTransaction.Type.DIVIDENDS, AccountTransaction.Type.INTEREST);
   private static final NumberStyle STYLE = NumberStyle.DEFAULT;
-  /** A {@code DeletePrice} row lists the removed prices one by one up to this count, else a summary. */
-  private static final int MAX_LISTED_PRICES = 20;
+  /** A {@code DeleteQuote} row lists the removed quotes one by one up to this count, else a summary. */
+  private static final int MAX_LISTED_QUOTES = 20;
 
   private final Client client;
   private final Options options;
@@ -179,10 +179,10 @@ public final class ChangeApplier {
       case ACCOUNT -> newAccount(row);
       case PORTFOLIO -> newPortfolio(row);
       case SET_ACCOUNT -> setAccount(row);
-      case GROUP -> newGroup(row);
-      case SET_GROUP -> setGroup(row);
-      case PRICE -> price(row);
-      case DELETE_PRICE -> deletePrice(row);
+      case FILTER -> newFilter(row);
+      case SET_FILTER -> setFilter(row);
+      case QUOTE -> quote(row);
+      case DELETE_QUOTE -> deleteQuote(row);
       case SPLIT -> split(row);
       case SECURITY -> newSecurity(row);
       case SET_SECURITY -> setSecurity(row);
@@ -199,7 +199,7 @@ public final class ChangeApplier {
     final var account = row.has(ChangeCsv.CASH)
         ? Resolver.account(client, row.get(ChangeCsv.CASH))
         : Optional.ofNullable(portfolio.getReferenceAccount()).orElseThrow(() -> CliException.abort(
-            "no Cash account and '" + portfolio.getName() + "' has no reference account"));
+            "no " + row.column(ChangeCsv.CASH) + " and '" + portfolio.getName() + "' has no reference account"));
     final var security = security(row);
     final var currency = account.getCurrencyCode();
     requireCurrency(security, currency);
@@ -275,7 +275,8 @@ public final class ChangeApplier {
     final var from = Resolver.account(client, row.require(ChangeCsv.OWNER));
     final var to = Resolver.account(client, row.require(ChangeCsv.TARGET));
     if (from == to) {
-      throw CliException.abort("Owner and Target are the same account");
+      throw CliException.abort(row.column(ChangeCsv.OWNER) + " and " + row.column(ChangeCsv.TARGET)
+          + " are the same deposit account");
     }
     if (!from.getCurrencyCode().equals(to.getCurrencyCode())) {
       throw CliException.abort("accounts have different currencies (" + from.getCurrencyCode() + "/"
@@ -297,7 +298,8 @@ public final class ChangeApplier {
     final var from = Resolver.portfolio(client, row.require(ChangeCsv.OWNER));
     final var to = Resolver.portfolio(client, row.require(ChangeCsv.TARGET));
     if (from == to) {
-      throw CliException.abort("Owner and Target are the same securities account");
+      throw CliException.abort(row.column(ChangeCsv.OWNER) + " and " + row.column(ChangeCsv.TARGET)
+          + " are the same securities account");
     }
     rejectUnits(row);
     final var entry = new PortfolioTransferEntry(from, to);
@@ -328,7 +330,7 @@ public final class ChangeApplier {
     account.setCurrencyCode(currency);
     client.addAccount(account);
     touch(name);
-    return "+ account " + name + " " + currency;
+    return "+ deposit account " + name + " " + currency;
   }
 
   /** Creates a securities account named {@code Owner} whose reference account is {@code Cash}. */
@@ -341,7 +343,7 @@ public final class ChangeApplier {
     portfolio.setReferenceAccount(reference);
     client.addPortfolio(portfolio);
     touch(name);
-    return "+ portfolio " + name + " cash=" + reference.getName();
+    return "+ securities account " + name + " reference account=" + reference.getName();
   }
 
   /** The trimmed {@code Owner} name, which no account or securities account may use yet. */
@@ -357,11 +359,11 @@ public final class ChangeApplier {
     return name;
   }
 
-  // ---------------------------------------------------------------- groups
+  // ---------------------------------------------------------------- filters
 
   /**
    * Sets attributes of the deposit or securities account named {@code Owner}: {@code Target} =
-   * {@code contractFee=0.6%} (a yearly rate on its value, read by {@code pp fees}); an empty value clears it.
+   * {@code contractFee=0.6%} (a yearly rate on its value, read by {@code pp ter}); an empty value clears it.
    */
   private String setAccount(final ChangeRow row) {
     rejectColumns(row, ChangeCsv.CASH, ChangeCsv.DATE, ChangeCsv.SECURITY, ChangeCsv.ISIN, ChangeCsv.TICKER,
@@ -381,47 +383,47 @@ public final class ChangeApplier {
   }
 
   /**
-   * Creates a group (PP client filter) named {@code Owner} whose members are the accounts and securities accounts
-   * listed in {@code Target} ({@code name;name}), placed after the group named by {@code Note} = {@code after=name},
+   * Creates a filter (PP client filter) named {@code Owner} whose members are the accounts and securities accounts
+   * listed in {@code Target} ({@code name;name}), placed after the filter named by {@code Note} = {@code after=name},
    * or last.
    */
-  private String newGroup(final ChangeRow row) {
+  private String newFilter(final ChangeRow row) {
     rejectColumns(row, ChangeCsv.CASH, ChangeCsv.DATE, ChangeCsv.SECURITY, ChangeCsv.ISIN, ChangeCsv.TICKER,
         ChangeCsv.SHARES, ChangeCsv.VALUE, ChangeCsv.FEES, ChangeCsv.TAXES, ChangeCsv.FEED);
     final var name = row.require(ChangeCsv.OWNER);
-    if (!Groups.named(client, name).isEmpty()) {
-      throw CliException.abort("group '" + name + "' already exists");
+    if (!Filters.named(client, name).isEmpty()) {
+      throw CliException.abort("filter '" + name + "' already exists");
     }
     final var members = owners(memberNames(row.require(ChangeCsv.TARGET)));
     if (members.isEmpty()) {
       throw CliException.abort("Target lists no account (name;name)");
     }
-    final var definitions = Groups.definitions(client);
+    final var definitions = Filters.definitions(client);
     var index = (int) definitions.getConfigurations().count();
     var position = "";
     if (row.has(ChangeCsv.NOTE)) {
       final var note = row.get(ChangeCsv.NOTE);
       if (!note.toLowerCase(Locale.ROOT).startsWith("after=")) {
-        throw CliException.abort("Note must be after=<group name>, got '" + note + "'");
+        throw CliException.abort("Note must be after=<filter name>, got '" + note + "'");
       }
-      final var after = Resolver.group(client, note.substring("after=".length()));
+      final var after = Resolver.filter(client, note.substring("after=".length()));
       index = definitions.indexOf(after) + 1;
       position = " (after " + after.getName().strip() + ")";
     }
     final var data = String.join(",", members.stream().map(TransactionOwner::getUUID).toList());
     definitions.add(index, new ConfigurationSet.Configuration(UUID.randomUUID().toString(), name, data));
-    return "+ group " + name + ": " + names(members) + position;
+    return "+ filter " + name + ": " + names(members) + position;
   }
 
   /**
-   * Edits the members of the group named {@code Owner}: {@code Target} = {@code add=name;name;remove=name;name}. A
-   * member to add must not be in the group yet, a member to remove must be in it. Weights of the other members are
+   * Edits the members of the filter named {@code Owner}: {@code Target} = {@code add=name;name;remove=name;name}. A
+   * member to add must not be in the filter yet, a member to remove must be in it. Weights of the other members are
    * kept.
    */
-  private String setGroup(final ChangeRow row) {
+  private String setFilter(final ChangeRow row) {
     rejectColumns(row, ChangeCsv.CASH, ChangeCsv.DATE, ChangeCsv.SECURITY, ChangeCsv.ISIN, ChangeCsv.TICKER,
         ChangeCsv.SHARES, ChangeCsv.VALUE, ChangeCsv.FEES, ChangeCsv.TAXES, ChangeCsv.NOTE, ChangeCsv.FEED);
-    final var group = Resolver.group(client, row.require(ChangeCsv.OWNER));
+    final var filter = Resolver.filter(client, row.require(ChangeCsv.OWNER));
     final var toAdd = new ArrayList<String>();
     final var toRemove = new ArrayList<String>();
     List<String> current = null;
@@ -443,36 +445,36 @@ public final class ChangeApplier {
       }
     }
     if (toAdd.isEmpty() && toRemove.isEmpty()) {
-      throw CliException.abort("SetGroup changes nothing (give add=name;name and/or remove=name;name)");
+      throw CliException.abort("SetFilter changes nothing (give add=name;name and/or remove=name;name)");
     }
     // Resolved together, so a name both added and removed aborts as listed twice.
     final var all = owners(Stream.concat(toAdd.stream(), toRemove.stream()).toList());
     final var added = all.subList(0, toAdd.size());
     final var removed = all.subList(toAdd.size(), all.size());
-    final var entries = new ArrayList<>(Groups.entries(group));
-    final var uuids = entries.stream().map(Groups::uuid).toList();
+    final var entries = new ArrayList<>(Filters.entries(filter));
+    final var uuids = entries.stream().map(Filters::uuid).toList();
     final var changes = new ArrayList<String>();
     for (final var owner : removed) {
       if (!uuids.contains(owner.getUUID())) {
-        throw CliException.abort("'" + Labels.owner(owner).strip() + "' is not in group '" + group.getName().strip()
+        throw CliException.abort("'" + Labels.owner(owner).strip() + "' is not in filter '" + filter.getName().strip()
             + "'");
       }
-      entries.removeIf(e -> Groups.uuid(e).equals(owner.getUUID()));
+      entries.removeIf(e -> Filters.uuid(e).equals(owner.getUUID()));
       changes.add("- " + Labels.owner(owner).strip());
     }
     for (final var owner : added) {
       if (uuids.contains(owner.getUUID())) {
-        throw CliException.abort("'" + Labels.owner(owner).strip() + "' is already in group '"
-            + group.getName().strip() + "'");
+        throw CliException.abort("'" + Labels.owner(owner).strip() + "' is already in filter '"
+            + filter.getName().strip() + "'");
       }
       entries.add(owner.getUUID());
       changes.add("+ " + Labels.owner(owner).strip());
     }
     if (entries.isEmpty()) {
-      throw CliException.abort("group '" + group.getName().strip() + "' would have no member left (PP hides it)");
+      throw CliException.abort("filter '" + filter.getName().strip() + "' would have no member left (PP hides it)");
     }
-    group.setData(String.join(",", entries));
-    return "~ group " + group.getName().strip() + ": " + String.join(", ", changes);
+    filter.setData(String.join(",", entries));
+    return "~ filter " + filter.getName().strip() + ": " + String.join(", ", changes);
   }
 
   /** Splits {@code name;name} into trimmed names. */
@@ -497,26 +499,26 @@ public final class ChangeApplier {
     return String.join(", ", owners.stream().map(o -> Labels.owner(o).strip()).toList());
   }
 
-  // ---------------------------------------------------------------- securities and prices
+  // ---------------------------------------------------------------- securities and quotes
 
-  private String price(final ChangeRow row) {
+  private String quote(final ChangeRow row) {
     final var security = security(row);
     final var date = date(row);
-    final var value = Decimals.price(row.require(ChangeCsv.VALUE));
-    final var old = Valuation.storedPrice(security, date);
+    final var value = Decimals.quote(row.require(ChangeCsv.VALUE));
+    final var old = Valuation.storedQuote(security, date);
     old.ifPresent(security::removePrice);
     security.addPrice(new SecurityPrice(date, value));
-    final var text = Labels.security(security) + " " + date + " " + STYLE.price(Numbers.price(value));
-    return old.map(o -> "~ price " + text + " (was " + STYLE.price(Numbers.price(o.getValue())) + ")")
-        .orElse("+ price " + text);
+    final var text = Labels.security(security) + " " + date + " " + STYLE.quote(Numbers.quote(value));
+    return old.map(o -> "~ quote " + text + " (was " + STYLE.quote(Numbers.quote(o.getValue())) + ")")
+        .orElse("+ quote " + text);
   }
 
   /**
-   * Removes the stored prices of a security at {@code Date}, or within the inclusive range {@code Target} =
-   * {@code from=yyyy-mm-dd;to=yyyy-mm-dd} (either bound may be omitted). A single date must match a stored price; a
+   * Removes the stored quotes of a security at {@code Date}, or within the inclusive range {@code Target} =
+   * {@code from=yyyy-mm-dd;to=yyyy-mm-dd} (either bound may be omitted). A single date must match a stored quote; a
    * range may match none. The latest quote is left alone.
    */
-  private String deletePrice(final ChangeRow row) {
+  private String deleteQuote(final ChangeRow row) {
     rejectColumns(row, ChangeCsv.OWNER, ChangeCsv.CASH, ChangeCsv.SHARES, ChangeCsv.VALUE, ChangeCsv.FEES,
         ChangeCsv.TAXES, ChangeCsv.FEED);
     if (row.has(ChangeCsv.DATE) == row.has(ChangeCsv.TARGET)) {
@@ -526,30 +528,30 @@ public final class ChangeApplier {
     final var name = Labels.security(security);
     if (row.has(ChangeCsv.DATE)) {
       final var date = date(row);
-      final var price = Valuation.storedPrice(security, date)
-          .orElseThrow(() -> CliException.abort("'" + name + "' has no price on " + date));
-      security.removePrice(price);
-      return "- price " + name + " " + date + " " + STYLE.price(Numbers.price(price.getValue()));
+      final var quote = Valuation.storedQuote(security, date)
+          .orElseThrow(() -> CliException.abort("'" + name + "' has no quote on " + date));
+      security.removePrice(quote);
+      return "- quote " + name + " " + date + " " + STYLE.quote(Numbers.quote(quote.getValue()));
     }
     final var range = dateRange(row.get(ChangeCsv.TARGET));
-    final var prices = security.getPrices().stream()
+    final var quotes = security.getPrices().stream()
         .filter(p -> !p.getDate().isBefore(range.from()) && !p.getDate().isAfter(range.to()))
         .toList();
-    prices.forEach(security::removePrice);
+    quotes.forEach(security::removePrice);
     final var text = name + " " + range.label();
-    if (prices.isEmpty()) {
-      return "  price " + text + ": no price to delete";
+    if (quotes.isEmpty()) {
+      return "  quote " + text + ": no quote to delete";
     }
-    if (prices.size() <= MAX_LISTED_PRICES) {
-      return String.join("\n", prices.stream()
-          .map(p -> "- price " + name + " " + p.getDate() + " " + STYLE.price(Numbers.price(p.getValue())))
+    if (quotes.size() <= MAX_LISTED_QUOTES) {
+      return String.join("\n", quotes.stream()
+          .map(p -> "- quote " + name + " " + p.getDate() + " " + STYLE.quote(Numbers.quote(p.getValue())))
           .toList());
     }
-    final var first = prices.getFirst();
-    final var last = prices.getLast();
-    return "- price " + text + ": " + prices.size() + " rows, first " + first.getDate() + " "
-        + STYLE.price(Numbers.price(first.getValue())) + ", last " + last.getDate() + " "
-        + STYLE.price(Numbers.price(last.getValue()));
+    final var first = quotes.getFirst();
+    final var last = quotes.getLast();
+    return "- quote " + text + ": " + quotes.size() + " rows, first " + first.getDate() + " "
+        + STYLE.quote(Numbers.quote(first.getValue())) + ", last " + last.getDate() + " "
+        + STYLE.quote(Numbers.quote(last.getValue()));
   }
 
   /** An inclusive date range; open bounds are {@link LocalDate#MIN} / {@link LocalDate#MAX}. */
@@ -591,7 +593,7 @@ public final class ChangeApplier {
   /**
    * Same effect as PP's stock split wizard ({@code StockSplitModel.applyChanges}): every transaction of the security
    * dated before the ex-date (portfolio transactions in all securities accounts, and the dividend/interest/fee/tax
-   * rows that reference it) gets shares × ratio with unchanged amounts, every stored price before the ex-date is
+   * rows that reference it) gets shares × ratio with unchanged amounts, every stored quote before the ex-date is
    * divided by the ratio, the latest quote is left alone, and a split event is recorded on the security.
    */
   private String split(final ChangeRow row) {
@@ -605,21 +607,21 @@ public final class ChangeApplier {
         .filter(p -> p.getTransaction().getDateTime().toLocalDate().isBefore(exDate))
         .sorted(Comparator.comparing(p -> p.getTransaction().getDateTime()))
         .toList();
-    final var prices = security.getPrices().stream().filter(p -> p.getDate().isBefore(exDate)).toList();
+    final var quotes = security.getPrices().stream().filter(p -> p.getDate().isBefore(exDate)).toList();
     if (pairs.isEmpty()) {
       throw CliException.abort("'" + name + "' has no transactions before " + exDate);
     }
-    if (prices.isEmpty()) {
-      throw CliException.abort("'" + name + "' has no prices before " + exDate);
+    if (quotes.isEmpty()) {
+      throw CliException.abort("'" + name + "' has no quotes before " + exDate);
     }
     final var lines = new ArrayList<String>();
     lines.add("~ split  " + name + " " + exDate + " " + ratio.label());
-    final var after = firstPriceOnOrAfter(security, exDate);
+    final var after = firstQuoteOnOrAfter(security, exDate);
     if (!options.allowDuplicates()) {
-      guardSplitTwice(security, exDate, ratio, prices.getLast(), after.orElse(null));
+      guardSplitTwice(security, exDate, ratio, quotes.getLast(), after.orElse(null));
     }
     if (after.isEmpty()) {
-      lines.add("      (no price on or after " + exDate + ": cannot check that the prices are not already split)");
+      lines.add("      (no quote on or after " + exDate + ": cannot check that the quotes are not already split)");
     }
 
     // Both sides of a security transfer are in the list; the entry setter scales both at once.
@@ -644,21 +646,21 @@ public final class ChangeApplier {
       lines.add("      " + before + " -> sh=" + STYLE.shares(Numbers.shares(shares)));
     }
 
-    final var first = prices.getFirst();
-    final var last = prices.getLast();
+    final var first = quotes.getFirst();
+    final var last = quotes.getLast();
     final var firstOld = first.getValue();
     final var lastOld = last.getValue();
-    prices.forEach(p -> p.setValue(ratio.price(p.getValue())));
-    lines.add("      " + prices.size() + " price rows before " + exDate + ": " + first.getDate() + " "
-        + STYLE.price(Numbers.price(firstOld)) + " -> " + STYLE.price(Numbers.price(first.getValue())) + " ... "
-        + last.getDate() + " " + STYLE.price(Numbers.price(lastOld)) + " -> "
-        + STYLE.price(Numbers.price(last.getValue())));
+    quotes.forEach(p -> p.setValue(ratio.quote(p.getValue())));
+    lines.add("      " + quotes.size() + " quote rows before " + exDate + ": " + first.getDate() + " "
+        + STYLE.quote(Numbers.quote(firstOld)) + " -> " + STYLE.quote(Numbers.quote(first.getValue())) + " ... "
+        + last.getDate() + " " + STYLE.quote(Numbers.quote(lastOld)) + " -> "
+        + STYLE.quote(Numbers.quote(last.getValue())));
     security.addEvent(new SecurityEvent(exDate, SecurityEvent.Type.STOCK_SPLIT, ratio.label()));
     return String.join("\n", lines);
   }
 
-  /** The first stored price on or after {@code date}, else the latest quote if it is not older. */
-  private static Optional<SecurityPrice> firstPriceOnOrAfter(final Security security, final LocalDate date) {
+  /** The first stored quote on or after {@code date}, else the latest quote if it is not older. */
+  private static Optional<SecurityPrice> firstQuoteOnOrAfter(final Security security, final LocalDate date) {
     return security.getPrices().stream()
         .filter(p -> !p.getDate().isBefore(date))
         .findFirst()
@@ -666,7 +668,7 @@ public final class ChangeApplier {
   }
 
   /**
-   * Aborts when the split looks booked already: a split event on the same date, or prices that do not jump across the
+   * Aborts when the split looks booked already: a split event on the same date, or quotes that do not jump across the
    * ex-date (the duplicate guard cannot see this, nothing is added).
    */
   private static void guardSplitTwice(final Security security, final LocalDate exDate, final Decimals.Ratio ratio,
@@ -680,9 +682,9 @@ public final class ChangeApplier {
         });
     if (firstAfter != null && firstAfter.getValue() > 0
         && ratio.looksApplied(lastBefore.getValue(), firstAfter.getValue())) {
-      throw CliException.abort("prices already look split: " + lastBefore.getDate() + " "
-          + STYLE.price(Numbers.price(lastBefore.getValue())) + ", " + firstAfter.getDate() + " "
-          + STYLE.price(Numbers.price(firstAfter.getValue())) + " (a " + ratio.label()
+      throw CliException.abort("quotes already look split: " + lastBefore.getDate() + " "
+          + STYLE.quote(Numbers.quote(lastBefore.getValue())) + ", " + firstAfter.getDate() + " "
+          + STYLE.quote(Numbers.quote(firstAfter.getValue())) + " (a " + ratio.label()
           + " split should show a jump of that size; use --allow-duplicates if this is right)");
     }
   }
@@ -694,10 +696,12 @@ public final class ChangeApplier {
         throw CliException.abort("security '" + name + "' already exists");
       }
       if (row.has(ChangeCsv.ISIN) && row.get(ChangeCsv.ISIN).equals(other.getIsin())) {
-        throw CliException.abort("ISIN " + row.get(ChangeCsv.ISIN) + " already used by '" + Labels.security(other) + "'");
+        throw CliException.abort("ISIN " + row.get(ChangeCsv.ISIN) + " already used by "
+            + "'" + Labels.security(other) + "'");
       }
       if (row.has(ChangeCsv.TICKER) && row.get(ChangeCsv.TICKER).equals(other.getTickerSymbol())) {
-        throw CliException.abort("ticker " + row.get(ChangeCsv.TICKER) + " already used by '" + Labels.security(other) + "'");
+        throw CliException.abort("ticker " + row.get(ChangeCsv.TICKER) + " already used by "
+            + "'" + Labels.security(other) + "'");
       }
     }
     final var note = row.get(ChangeCsv.NOTE);
@@ -788,7 +792,7 @@ public final class ChangeApplier {
     rejectColumns(row, ChangeCsv.CASH, ChangeCsv.DATE, ChangeCsv.SHARES, ChangeCsv.VALUE, ChangeCsv.FEES,
         ChangeCsv.TAXES, ChangeCsv.NOTE, ChangeCsv.FEED);
     if (row.has(ChangeCsv.OWNER) == row.hasSecurity()) {
-      throw CliException.abort("give either Owner (a deposit account) or a security");
+      throw CliException.abort("give either " + row.column(ChangeCsv.OWNER) + " (a deposit account) or a security");
     }
     final InvestmentVehicle vehicle = row.has(ChangeCsv.OWNER) ? Resolver.account(client, row.get(ChangeCsv.OWNER))
         : security(row);
@@ -924,7 +928,7 @@ public final class ChangeApplier {
   private static void rejectColumns(final ChangeRow row, final String... columns) {
     for (final var column : columns) {
       if (row.has(column)) {
-        throw CliException.abort("column " + column + " is not used by " + row.get(ChangeCsv.TYPE));
+        throw CliException.abort("column " + row.column(column) + " is not used by " + row.get(ChangeCsv.TYPE));
       }
     }
   }

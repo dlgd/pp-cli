@@ -19,9 +19,9 @@ class DecimalsTest {
   }
 
   @Test
-  void sharesAndPricesHaveEightDecimals() {
+  void sharesAndQuotesHaveEightDecimals() {
     assertEquals(312345679L, Decimals.shares("3.123456789"));
-    assertEquals(5512345679L, Decimals.price("55.123456789"));
+    assertEquals(5512345679L, Decimals.quote("55.123456789"));
     assertEquals(285221990000L, Decimals.shares("2852.2199"));
   }
 

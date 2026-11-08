@@ -3,22 +3,19 @@ package ppcli.command;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import ppcli.analysis.HealthCheck;
+import ppcli.analysis.ConsistencyCheck;
 import ppcli.cli.Args;
 import ppcli.cli.CliException;
 import ppcli.cli.ExitCode;
 import ppcli.cli.RunContext;
-import ppcli.feed.FeedProbe;
+import ppcli.feed.QuoteFeedProbe;
 import ppcli.output.Json;
-import ppcli.portfolio.NameFilter;
-import ppcli.portfolio.PortfolioFiles;
 
-/** {@code pp check <xml> [filter]}: health check; exit code 3 when problems are found. */
+/** {@code pp check}: consistency checks of the selected accounts; exit code 3 when problems are found. */
 public final class CheckCommand implements Command {
   private static final int DEFAULT_STALE_DAYS = 10;
   private static final BigDecimal DEFAULT_MAX_JUMP = BigDecimal.valueOf(5);
@@ -27,10 +24,10 @@ public final class CheckCommand implements Command {
   /**
    * JSON output.
    *
-   * @param asOf date of the check
+   * @param date date of the check
    * @param findings problems found
    */
-  public record Report(LocalDate asOf, List<HealthCheck.Finding> findings) {}
+  public record Report(LocalDate date, List<ConsistencyCheck.Finding> findings) {}
 
   @Override
   public String name() {
@@ -38,79 +35,98 @@ public final class CheckCommand implements Command {
   }
 
   @Override
+  public Section section() {
+    return Section.VERIFY;
+  }
+
+  @Override
   public String synopsis() {
-    return "<xml> [filter] [--as-of d] [--stale-days n] [--max-jump x] [--max-gap-days n] [--min-negative x] [--feeds] [--json]";
+    return "[options]";
   }
 
   @Override
   public String description() {
-    return "health check (negative cash/shares, stale, manual or implausible prices, missing ISIN, cross-entries); "
-        + "exit 3 on findings";
+    return "consistency checks: negative balances and holdings, stale or implausible quotes, cross-entries...";
   }
 
   @Override
   public String details() {
     return """
-        --as-of d        check as of this date (default today)
-        --stale-days n   a held security's last price may be at most n days old (default %d)
-        --max-jump x     flag consecutive prices differing by more than a factor x, up or down, unless a stock
-                         split event lies between them (default %s)
-        --max-gap-days n flag consecutive prices with more than n days in between while the security is held
-                         (default %d)
-        --min-negative x report a deposit account only when its balance fell below -x (default 0: any negative
-                         balance; e.g. 2 hides rounding blips of a few cents)
-        --feeds          also fetch quotes of held securities with PP's feeds and report failing ones
-        Price history checks cover every security traded in a matching securities account; prices dated before
-        1900 or after the as-of date are reported and left out of the jump and gap checks. A jump close to a usual
-        split ratio (2:1 .. 1000:1 or reverse, within 5%%) that the next price confirms comes with the Split row
-        that would book it (check the split with the issuer before applying it)."""
-        .formatted(DEFAULT_STALE_DAYS, DEFAULT_MAX_JUMP, DEFAULT_MAX_GAP_DAYS);
+        Reports negative deposit account balances and holdings, held securities with stale, manual or missing
+        quotes, quotes dated before 1900 or after the date (quote-date), jumps and gaps in the historical quotes,
+        securities without ISIN, and broken cross-entries. Exit code 3 when something is found.
+
+        The quote checks cover every security traded in a selected securities account; quotes dated before 1900
+        or after the date are reported and left out of the jump and gap checks. A jump close to a usual split
+        ratio (2:1 .. 1000:1 or reverse, within 5%) that the next quote confirms comes with the Split row that
+        would book it (check the split with the issuer before applying it).
+
+        Options:
+        """ + Common.SELECTION_HELP + """
+          --date <date>          check as of this date (default today)
+          --stale-days <n>       a held security's latest quote may be at most n days old (default 10)
+          --max-jump <factor>    flag consecutive quotes differing by more than this factor, up or down, unless a
+                                 stock split lies between them (default 5)
+          --max-gap-days <n>     flag consecutive quotes more than n days apart while the security is held
+                                 (default 30)
+          --negative-tolerance <amount>  report a deposit account only when its balance fell below -amount
+                                 (default 0: any negative balance; e.g. 2 hides rounding blips of a few cents)
+          --feeds                also fetch quotes of held securities with PP's quote feeds and report failing ones
+          --format table|json    output format (default table)
+        """.stripTrailing();
+  }
+
+  @Override
+  public List<String> examples() {
+    return List.of("pp check", "pp check --filter \"Retirement\" --feeds", "pp check --negative-tolerance 2");
   }
 
   @Override
   public Set<String> flags() {
-    return Set.of("json", "feeds");
+    return Set.of("feeds");
   }
 
   @Override
   public Set<String> options() {
-    return Set.of("as-of", "stale-days", "max-jump", "max-gap-days", "min-negative");
+    return Common.with(Common.SELECTION, "date", "stale-days", "max-jump", "max-gap-days", "negative-tolerance",
+        Common.FORMAT);
   }
 
   @Override
   public ExitCode run(final Args args, final RunContext context) {
-    args.requireAtMost(2);
-    final var client = PortfolioFiles.load(Path.of(args.positional(0, "xml")));
-    final var filter = NameFilter.parse(args.optionalPositional(1).orElse(null));
-    final var asOf = args.dateOption("as-of").orElse(context.today());
-    final var limits = new HealthCheck.Limits(
+    args.requireAtMost(0);
+    final var format = Common.format(args, Common.Format.JSON);
+    final var client = Common.load(args, context);
+    final var select = Common.select(args, client).names();
+    final var date = args.dateOption("date").orElse(context.today());
+    final var limits = new ConsistencyCheck.Limits(
         args.option("stale-days").map(v -> parseDays("stale-days", v)).orElse(DEFAULT_STALE_DAYS),
         args.option("max-jump").map(CheckCommand::parseJump).orElse(DEFAULT_MAX_JUMP),
         args.option("max-gap-days").map(v -> parseDays("max-gap-days", v)).orElse(DEFAULT_MAX_GAP_DAYS),
-        args.option("min-negative").map(CheckCommand::parseAmount).orElse(0L));
-    final var json = args.flag("json");
+        args.option("negative-tolerance").map(CheckCommand::parseAmount).orElse(0L));
+    final var json = format == Common.Format.JSON;
 
-    final var result = HealthCheck.run(client, filter, asOf, limits);
+    final var result = ConsistencyCheck.run(client, select, date, limits);
     final var findings = new ArrayList<>(result.findings());
     if (args.flag("feeds") && !result.heldWithFeed().isEmpty()) {
       if (!json) {
-        context.out().println("-- testing " + result.heldWithFeed().size() + " feeds");
+        context.out().println("-- testing " + result.heldWithFeed().size() + " quote feeds");
       }
-      new FeedProbe(FeedTestCommand.PAUSE).probeAll(result.heldWithFeed(), r -> {
+      new QuoteFeedProbe(QuotesCommand.FEED_PAUSE).probeAll(result.heldWithFeed(), r -> {
         if (!json) {
-          FeedTestCommand.printLine(r, context.out());
+          QuotesCommand.printFeedLine(r, context.out());
         }
         if (!r.ok()) {
-          findings.add(new HealthCheck.Finding(HealthCheck.Kind.FEED_FAILING, r.security(),
+          findings.add(new ConsistencyCheck.Finding(ConsistencyCheck.Kind.FEED_FAILING, r.security(),
               r.feed() + " " + r.ticker() + " " + r.errors()));
         }
       });
     }
 
     if (json) {
-      Json.print(context.out(), new Report(asOf, findings));
+      Json.print(context.out(), new Report(date, findings));
     } else {
-      HealthCheck.print(findings, asOf, context.out());
+      ConsistencyCheck.print(findings, date, context.out());
     }
     return findings.isEmpty() ? ExitCode.OK : ExitCode.FINDINGS;
   }
@@ -127,11 +143,11 @@ public final class CheckCommand implements Command {
     try {
       final var amount = new BigDecimal(text.strip());
       if (amount.signum() < 0) {
-        throw CliException.usage("--min-negative must not be negative");
+        throw CliException.usage("--negative-tolerance must not be negative");
       }
       return amount.movePointRight(2).setScale(0, RoundingMode.HALF_UP).longValueExact();
     } catch (final NumberFormatException | ArithmeticException e) {
-      throw CliException.usage("--min-negative must be an amount");
+      throw CliException.usage("--negative-tolerance must be an amount");
     }
   }
 

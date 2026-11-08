@@ -25,12 +25,12 @@ class FtDownloadTest {
 
   @Test
   void parsesDatesAndCloses() {
-    final var prices = FtDownload.parseHistory(HISTORY);
-    assertEquals(2, prices.size());
-    assertEquals(LocalDate.of(2026, 10, 27), prices.getFirst().getDate());
-    assertEquals(38_67000000L, prices.getFirst().getValue(), "the close, not the open");
-    assertEquals(LocalDate.of(2026, 10, 5), prices.getLast().getDate());
-    assertEquals(1038_57000000L, prices.getLast().getValue());
+    final var quotes = FtDownload.parseHistory(HISTORY);
+    assertEquals(2, quotes.size());
+    assertEquals(LocalDate.of(2026, 10, 27), quotes.getFirst().getDate());
+    assertEquals(38_67000000L, quotes.getFirst().getValue(), "the close, not the open");
+    assertEquals(LocalDate.of(2026, 10, 5), quotes.getLast().getDate());
+    assertEquals(1038_57000000L, quotes.getLast().getValue());
     assertEquals(List.of(), FtDownload.parseHistory("{\"data\":{},\"html\":\"\"}"));
   }
 

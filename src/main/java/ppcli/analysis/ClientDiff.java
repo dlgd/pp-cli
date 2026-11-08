@@ -24,7 +24,7 @@ import ppcli.output.NumberStyle;
 import ppcli.output.Numbers;
 import ppcli.portfolio.AccountAttributes;
 import ppcli.portfolio.CrossEntries;
-import ppcli.portfolio.Groups;
+import ppcli.portfolio.Filters;
 import ppcli.portfolio.Labels;
 import ppcli.portfolio.SecurityAttributes;
 import ppcli.portfolio.Taxonomies;
@@ -41,7 +41,7 @@ public final class ClientDiff {
   /**
    * Transaction changes of one account or securities account.
    *
-   * @param kind {@code ACCOUNT} or {@code PORTFOLIO}
+   * @param kind {@code DEPOSIT ACCOUNT} or {@code SECURITIES ACCOUNT}
    * @param name current name
    * @param before transaction count before
    * @param after transaction count after
@@ -59,8 +59,8 @@ public final class ClientDiff {
    * @param ownersRemoved accounts/portfolios only in the older file
    * @param owners accounts/portfolios whose transactions changed
    * @param ownersChanged attribute changes of accounts/portfolios in both files
-   *     ({@code ~ ACCOUNT name: contractFee 0.5% -> 0.6%})
-   * @param groups groups (PP client filters) added (+), removed (-) or changed (~: renamed, members added/removed)
+   *     ({@code ~ DEPOSIT ACCOUNT name: contractFee 0.5% -> 0.6%})
+   * @param filters filters (PP client filters) added (+), removed (-) or changed (~: renamed, members added/removed)
    * @param classifications taxonomies added (+) or removed (-), and changed assignments of a security or deposit
    *     account ({@code ~ TAXONOMY name: vehicle: before -> after})
    * @param securitiesBefore security count before
@@ -68,20 +68,20 @@ public final class ClientDiff {
    * @param securitiesAdded new securities
    * @param securitiesRemoved removed securities
    * @param securitiesChanged attribute changes (name, ISIN, ticker, WKN, feed, retired, stock splits)
-   * @param priceChanges per security: price rows added (+), changed (~), removed (-)
+   * @param quoteChanges per security: quote rows added (+), changed (~), removed (-)
    * @param mismatches broken cross-entries in the newer file
    */
   public record Result(List<String> ownersAdded, List<String> ownersRemoved, List<OwnerChanges> owners,
-      List<String> ownersChanged, List<String> groups, List<String> classifications, int securitiesBefore,
+      List<String> ownersChanged, List<String> filters, List<String> classifications, int securitiesBefore,
       int securitiesAfter, List<String> securitiesAdded, List<String> securitiesRemoved,
-      List<String> securitiesChanged, List<String> priceChanges, List<CrossEntries.Mismatch> mismatches) {
+      List<String> securitiesChanged, List<String> quoteChanges, List<CrossEntries.Mismatch> mismatches) {
 
     /** Prints the diff; {@code brief} omits the per-transaction lines. */
     public void print(final PrintStream out, final boolean brief) {
       ownersAdded.forEach(o -> out.println("+ " + o));
       ownersRemoved.forEach(o -> out.println("- " + o));
       for (final var o : owners) {
-        out.printf("%-9s %s: %d -> %d  (+%d -%d ~%d)\n", o.kind(), o.name(), o.before(), o.after(),
+        out.printf("%-18s %s: %d -> %d  (+%d -%d ~%d)\n", o.kind(), o.name(), o.before(), o.after(),
             o.added().size(), o.removed().size(), o.modified().size());
         if (!brief) {
           o.added().forEach(t -> out.println("    + " + t));
@@ -90,15 +90,15 @@ public final class ClientDiff {
         }
       }
       ownersChanged.forEach(out::println);
-      groups.forEach(out::println);
+      filters.forEach(out::println);
       classifications.forEach(out::println);
       out.println("securities " + securitiesBefore + " -> " + securitiesAfter);
       securitiesAdded.forEach(s -> out.println("    + " + s));
       securitiesRemoved.forEach(s -> out.println("    - " + s));
       securitiesChanged.forEach(s -> out.println("    ~ " + s));
-      if (!priceChanges.isEmpty()) {
-        out.println("price rows:");
-        priceChanges.forEach(s -> out.println("    " + s));
+      if (!quoteChanges.isEmpty()) {
+        out.println("quote rows:");
+        quoteChanges.forEach(s -> out.println("    " + s));
       }
       out.println("cross-entry mismatches in after-file: " + mismatches.size());
       mismatches.forEach(m -> out.println("    ! " + m.describe()));
@@ -124,7 +124,8 @@ public final class ClientDiff {
       final var was = old == null ? Map.<String, Transaction>of() : byUuid(old);
       final var now = byUuid(owner);
       final var added = now.values().stream().filter(t -> !was.containsKey(t.getUUID())).map(ClientDiff::line).toList();
-      final var removed = was.values().stream().filter(t -> !now.containsKey(t.getUUID())).map(ClientDiff::line).toList();
+      final var removed = was.values().stream().filter(t -> !now.containsKey(t.getUUID())).map(ClientDiff::line)
+          .toList();
       final var modified = now.values().stream()
           .filter(t -> was.containsKey(t.getUUID()) && !same(was.get(t.getUUID()), t))
           .map(t -> line(was.get(t.getUUID())) + "\n      -> " + line(t))
@@ -139,7 +140,7 @@ public final class ClientDiff {
     final var securitiesAfter = byUuid(after.getSecurities(), Security::getUUID);
     final var securitiesAdded = new ArrayList<String>();
     final var securitiesChanged = new ArrayList<String>();
-    final var priceChanges = new ArrayList<String>();
+    final var quoteChanges = new ArrayList<String>();
     for (final var s : securitiesAfter.values()) {
       final var old = securitiesBefore.get(s.getUUID());
       if (old == null) {
@@ -150,7 +151,7 @@ public final class ClientDiff {
       if (!changes.isEmpty()) {
         securitiesChanged.add(Labels.security(s) + ": " + String.join(", ", changes));
       }
-      priceChange(old, s).ifPresent(priceChanges::add);
+      quoteChange(old, s).ifPresent(quoteChanges::add);
     }
     final var securitiesRemoved = securitiesBefore.values().stream()
         .filter(s -> !securitiesAfter.containsKey(s.getUUID()))
@@ -158,10 +159,10 @@ public final class ClientDiff {
         .toList();
 
     return new Result(List.copyOf(ownersAdded), ownersRemoved, List.copyOf(owners),
-        ownerAttributeChanges(before, ownersBefore, after, ownersAfter), groupChanges(before, after),
+        ownerAttributeChanges(before, ownersBefore, after, ownersAfter), filterChanges(before, after),
         classificationChanges(before, after), securitiesBefore.size(),
         securitiesAfter.size(), List.copyOf(securitiesAdded), securitiesRemoved, List.copyOf(securitiesChanged),
-        List.copyOf(priceChanges), CrossEntries.mismatches(after));
+        List.copyOf(quoteChanges), CrossEntries.mismatches(after));
   }
 
   /** Attribute changes (contract fee...) of the accounts and portfolios present in both files. */
@@ -187,33 +188,33 @@ public final class ClientDiff {
     return List.copyOf(lines);
   }
 
-  /** Groups matched by UUID: {@code + GROUP name: members}, {@code - GROUP name}, {@code ~ GROUP name: changes}. */
-  private static List<String> groupChanges(final Client before, final Client after) {
-    final var was = byUuid(Groups.all(before), Configuration::getUUID);
-    final var now = byUuid(Groups.all(after), Configuration::getUUID);
+  /** Filters matched by UUID: {@code + FILTER name: members}, {@code - FILTER name}, {@code ~ FILTER name: changes}. */
+  private static List<String> filterChanges(final Client before, final Client after) {
+    final var was = byUuid(Filters.all(before), Configuration::getUUID);
+    final var now = byUuid(Filters.all(after), Configuration::getUUID);
     final var lines = new ArrayList<String>();
     for (final var g : now.values()) {
       final var old = was.get(g.getUUID());
       if (old == null) {
-        lines.add("+ GROUP " + groupName(g) + ": " + String.join(", ",
-            Groups.memberUuids(g).stream().map(uuid -> Groups.memberName(after, uuid)).toList()));
+        lines.add("+ FILTER " + filterName(g) + ": " + String.join(", ",
+            Filters.memberUuids(g).stream().map(uuid -> Filters.memberName(after, uuid)).toList()));
         continue;
       }
       final var changes = new ArrayList<String>();
-      attribute(changes, "name", groupName(old), groupName(g));
-      final var oldMembers = Groups.memberUuids(old);
-      final var newMembers = Groups.memberUuids(g);
+      attribute(changes, "name", filterName(old), filterName(g));
+      final var oldMembers = Filters.memberUuids(old);
+      final var newMembers = Filters.memberUuids(g);
       newMembers.stream().filter(uuid -> !oldMembers.contains(uuid))
-          .forEach(uuid -> changes.add("+ " + Groups.memberName(after, uuid)));
+          .forEach(uuid -> changes.add("+ " + Filters.memberName(after, uuid)));
       oldMembers.stream().filter(uuid -> !newMembers.contains(uuid))
-          .forEach(uuid -> changes.add("- " + Groups.memberName(before, uuid)));
+          .forEach(uuid -> changes.add("- " + Filters.memberName(before, uuid)));
       if (!changes.isEmpty()) {
-        lines.add("~ GROUP " + groupName(g) + ": " + String.join(", ", changes));
+        lines.add("~ FILTER " + filterName(g) + ": " + String.join(", ", changes));
       }
     }
     was.values().stream()
         .filter(g -> !now.containsKey(g.getUUID()))
-        .forEach(g -> lines.add("- GROUP " + groupName(g)));
+        .forEach(g -> lines.add("- FILTER " + filterName(g)));
     return List.copyOf(lines);
   }
 
@@ -264,8 +265,8 @@ public final class ClientDiff {
     return Labels.orEmpty(taxonomy.getName()).strip();
   }
 
-  private static String groupName(final Configuration group) {
-    return Labels.orEmpty(group.getName()).strip();
+  private static String filterName(final Configuration filter) {
+    return Labels.orEmpty(filter.getName()).strip();
   }
 
   private static Map<String, TransactionOwner<?>> owners(final Client client) {
@@ -334,7 +335,7 @@ public final class ClientDiff {
     }
   }
 
-  private static Optional<String> priceChange(final Security old, final Security now) {
+  private static Optional<String> quoteChange(final Security old, final Security now) {
     final var was = old.getPrices().stream()
         .collect(Collectors.toMap(SecurityPrice::getDate, SecurityPrice::getValue, (a, b) -> b));
     final var added = now.getPrices().stream().filter(p -> !was.containsKey(p.getDate())).count();

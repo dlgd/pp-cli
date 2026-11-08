@@ -34,19 +34,20 @@ import ppcli.testing.Fixtures;
 class SplitTest {
   /**
    * Alpha Fund in both securities accounts before 2025-01-10 (buy, delivery, transfer, dividend), one buy on the split
-   * date, prices 50 (fixture) and 52.5 before it; the price on 2025-01-10 and the latest quote are {@code %1$s}.
+   * date, quotes 50 (fixture) and 52.5 before it; the quote on 2025-01-10 and the latest quote are {@code %1$s}.
    */
   static final String SETUP = """
-      Type,Owner,Cash,Date,Security,ISIN,Ticker,Shares,Value,Fees,Taxes,Note,Feed,Target
-      Deposit,Cash A,,2025-01-01,,,,,1000,,,,,
-      DeliveryIn,Depot,,2025-01-01,,,BETA,1,10,,,,,
-      Buy,Depot,,2025-01-02,,XX0000000001,,10,505,5,,,,
-      DeliveryIn,Depot 2,,2025-01-03,,XX0000000001,,4,200,,,,,
-      TransferSecurity,Depot,,2025-01-04,,XX0000000001,,2,100,,,,,Depot 2
-      Dividend,Cash A,,2025-01-05,,XX0000000001,,12,6,,,,,
-      Price,,,2025-01-06,,XX0000000001,,,52.5,,,,,
-      Buy,Depot,,2025-01-10,,XX0000000001,,1,5.20,,,,,
-      Price,,,2025-01-10,,XX0000000001,,,%1$s,,,,,
+      Type,Cash Account,Securities Account,Offset Account,Date,Security Name,ISIN,Ticker Symbol,Shares,Value,Fees,\
+      Taxes,Note,Quote Feed
+      Deposit,Cash A,,,2025-01-01,,,,,1000,,,,
+      DeliveryIn,,Depot,,2025-01-01,,,BETA,1,10,,,,
+      Buy,,Depot,,2025-01-02,,XX0000000001,,10,505,5,,,
+      DeliveryIn,,Depot 2,,2025-01-03,,XX0000000001,,4,200,,,,
+      TransferSecurity,,Depot,Depot 2,2025-01-04,,XX0000000001,,2,100,,,,
+      Dividend,Cash A,,,2025-01-05,,XX0000000001,,12,6,,,,
+      Quote,,,,2025-01-06,,XX0000000001,,,52.5,,,,
+      Buy,,Depot,,2025-01-10,,XX0000000001,,1,5.20,,,,
+      Quote,,,,2025-01-10,,XX0000000001,,,%1$s,,,,
       """;
   static final LocalDate SPLIT_DATE = LocalDate.of(2025, 1, 10);
   static final LocalDate AFTER = LocalDate.of(2025, 2, 1);
@@ -55,12 +56,12 @@ class SplitTest {
   @TempDir
   Path dir;
 
-  /** The fixture plus {@link #SETUP}, saved; {@code postPrice} on and after the split date. */
-  private Path setup(final String postPrice) throws IOException {
+  /** The fixture plus {@link #SETUP}, saved; {@code postQuote} on and after the split date. */
+  private Path setup(final String postQuote) throws IOException {
     final var client = Fixtures.client();
-    final var csv = Fixtures.write(dir, "setup.csv", SETUP.formatted(postPrice));
+    final var csv = Fixtures.write(dir, "setup.csv", SETUP.formatted(postQuote));
     new ChangeApplier(client, new ChangeApplier.Options(false, null)).applyAll("setup.csv", ChangeCsv.read(csv));
-    alpha(client).setLatest(new LatestSecurityPrice(LATEST, Decimals.price(postPrice)));
+    alpha(client).setLatest(new LatestSecurityPrice(LATEST, Decimals.quote(postQuote)));
     final var file = dir.resolve("setup.xml");
     ClientFactory.save(client, file.toFile());
     return file;
@@ -68,8 +69,9 @@ class SplitTest {
 
   private Path splitCsv(final String date, final String ratio) throws IOException {
     return Fixtures.write(dir, "split.csv",
-        "Type,Owner,Cash,Date,Security,ISIN,Ticker,Shares,Value,Fees,Taxes,Note,Feed,Target\n"
-            + "Split,,,%s,Alpha Fund,XX0000000001,,,%s,,,stock split,,\n".formatted(date, ratio));
+        "Type,Cash Account,Securities Account,Offset Account,Filter,Date,Security Name,ISIN,Ticker "
+            + "Symbol,Shares,Value,Fees,Taxes,Note,Quote Feed,Target\n"
+            + "Split,,,,,%s,Alpha Fund,XX0000000001,,,%s,,,stock split,,\n".formatted(date, ratio));
   }
 
   private static Security alpha(final Client c) {
@@ -85,8 +87,8 @@ class SplitTest {
     return AccountSnapshot.create(Resolver.account(c, "Cash A"), Valuation.converter(c), AFTER).getFunds().getAmount();
   }
 
-  private static long price(final Client c, final LocalDate date) {
-    return Valuation.storedPrice(alpha(c), date).orElseThrow().getValue();
+  private static long quote(final Client c, final LocalDate date) {
+    return Valuation.storedQuote(alpha(c), date).orElseThrow().getValue();
   }
 
   private static PortfolioTransaction portfolioTransaction(final Client c, final String portfolio,
@@ -97,12 +99,12 @@ class SplitTest {
   }
 
   @Test
-  void forwardSplitScalesSharesAndEarlierPricesOnly() throws IOException {
+  void forwardSplitScalesSharesAndEarlierQuotesOnly() throws IOException {
     final var setup = setup("0.52");
     final var out = dir.resolve("out.xml");
-    final var run = CliRunner.run("apply", setup, out, splitCsv("2025-01-10", "100:1"), "--yes");
+    final var run = CliRunner.run("apply", splitCsv("2025-01-10", "100:1"), "-f", setup, "-o", out, "--yes");
     assertEquals(ExitCode.OK, run.exitCode(), run.err());
-    assertTrue(run.out().contains("2 price rows before 2025-01-10: 2025-01-02 50.0000 -> 0.5000 ... "
+    assertTrue(run.out().contains("2 quote rows before 2025-01-10: 2025-01-02 50.0000 -> 0.5000 ... "
         + "2025-01-06 52.5000 -> 0.5250"), run.out());
 
     final var before = PortfolioFiles.load(setup);
@@ -124,9 +126,9 @@ class SplitTest {
         () -> assertEquals(600L, dividend.getAmount()),
         () -> assertEquals(1_00000000L,
             portfolioTransaction(c, "Depot", PortfolioTransaction.Type.BUY, SPLIT_DATE).getShares(), "on the date"),
-        () -> assertEquals(50000000L, price(c, LocalDate.of(2025, 1, 2))),
-        () -> assertEquals(52500000L, price(c, LocalDate.of(2025, 1, 6))),
-        () -> assertEquals(52000000L, price(c, SPLIT_DATE), "price on the date unchanged"),
+        () -> assertEquals(50000000L, quote(c, LocalDate.of(2025, 1, 2))),
+        () -> assertEquals(52500000L, quote(c, LocalDate.of(2025, 1, 6))),
+        () -> assertEquals(52000000L, quote(c, SPLIT_DATE), "quote on the date unchanged"),
         () -> assertEquals(52000000L, alpha(c).getLatest().getValue(), "latest quote unchanged"),
         () -> assertEquals(cash(before), cash(c), "cash unchanged"),
         () -> assertEquals(SecurityEvent.Type.STOCK_SPLIT, event.getType()),
@@ -134,7 +136,7 @@ class SplitTest {
         () -> assertEquals("100:1", event.getDetails()),
         () -> assertEquals(0, CrossEntries.mismatches(c).size()));
 
-    final var cmp = CliRunner.run("cmp", setup, out);
+    final var cmp = CliRunner.run("diff", setup, out);
     assertTrue(cmp.out().contains("Alpha Fund: +0 ~2"), cmp.out());
     assertTrue(cmp.out().contains("splits  -> 2025-01-10 100:1"), cmp.out());
   }
@@ -142,7 +144,7 @@ class SplitTest {
   @Test
   void scalesASecurityHeldInTwoAccounts() throws IOException {
     final var out = dir.resolve("out.xml");
-    final var run = CliRunner.run("apply", setup("0.52"), out, splitCsv("2025-01-10", "100"), "--yes");
+    final var run = CliRunner.run("apply", splitCsv("2025-01-10", "100"), "-f", setup("0.52"), "-o", out, "--yes");
     assertEquals(ExitCode.OK, run.exitCode(), run.err());
     final var c = PortfolioFiles.load(out);
     assertAll(
@@ -155,14 +157,14 @@ class SplitTest {
   @Test
   void reverseSplitDividesShares() throws IOException {
     final var out = dir.resolve("out.xml");
-    final var run = CliRunner.run("apply", setup("525"), out, splitCsv("2025-01-10", "1:10"), "--yes");
+    final var run = CliRunner.run("apply", splitCsv("2025-01-10", "1:10"), "-f", setup("525"), "-o", out, "--yes");
     assertEquals(ExitCode.OK, run.exitCode(), run.err());
     final var c = PortfolioFiles.load(out);
     assertAll(
         () -> assertEquals(1_80000000L, shares(c, "Depot")),
         () -> assertEquals(60000000L, shares(c, "Depot 2")),
-        () -> assertEquals(500_00000000L, price(c, LocalDate.of(2025, 1, 2))),
-        () -> assertEquals(525_00000000L, price(c, LocalDate.of(2025, 1, 6))),
+        () -> assertEquals(500_00000000L, quote(c, LocalDate.of(2025, 1, 2))),
+        () -> assertEquals(525_00000000L, quote(c, LocalDate.of(2025, 1, 6))),
         () -> assertEquals("1:10", alpha(c).getEvents().getFirst().getDetails()),
         () -> assertEquals(0, CrossEntries.mismatches(c).size()));
   }
@@ -170,11 +172,11 @@ class SplitTest {
   @Test
   void needsConfirmation() throws IOException {
     final var out = dir.resolve("out.xml");
-    final var run = CliRunner.run("apply", setup("0.52"), out, splitCsv("2025-01-10", "100:1"));
+    final var run = CliRunner.run("apply", splitCsv("2025-01-10", "100:1"), "-f", setup("0.52"), "-o", out);
     assertEquals(ExitCode.OK, run.exitCode(), run.err());
-    assertTrue(run.out().contains("DRY RUN (Edit/Delete/Split/DeletePrice rows need --yes)"), run.out());
+    assertTrue(run.out().contains("DRY RUN (Edit/Delete/Split/DeleteQuote rows need --yes)"), run.out());
     assertTrue(run.out().contains("BUY Alpha Fund sh=10.0000 amt=505.00 -> sh=1000.0000"), run.out());
-    assertTrue(run.out().contains("2 price rows before 2025-01-10"), run.out());
+    assertTrue(run.out().contains("2 quote rows before 2025-01-10"), run.out());
     assertFalse(Files.exists(out));
   }
 
@@ -183,46 +185,51 @@ class SplitTest {
     final var out = dir.resolve("out.xml");
     final var again = dir.resolve("again.xml");
     final var csv = splitCsv("2025-01-10", "100:1");
-    assertEquals(ExitCode.OK, CliRunner.run("apply", setup("0.52"), out, csv, "--yes").exitCode());
+    assertEquals(ExitCode.OK, CliRunner.run("apply", csv, "-f", setup("0.52"), "-o", out, "--yes").exitCode());
 
-    final var run = CliRunner.run("apply", out, again, csv, "--yes");
+    final var run = CliRunner.run("apply", csv, "-f", out, "-o", again, "--yes");
     assertEquals(ExitCode.ABORT, run.exitCode());
     assertTrue(run.err().contains("a split 100:1 is already recorded on 2025-01-10"), run.err());
     assertFalse(Files.exists(again));
   }
 
   @Test
-  void refusesPricesThatAreAlreadyAdjusted() throws IOException {
-    // Prices continuous across the date (split done by hand, no event): 52.5 before, 52 after.
+  void refusesQuotesThatAreAlreadyAdjusted() throws IOException {
+    // Quotes continuous across the date (split done by hand, no event): 52.5 before, 52 after.
     final var setup = setup("52");
     final var out = dir.resolve("out.xml");
     final var csv = splitCsv("2025-01-10", "100:1");
-    final var run = CliRunner.run("apply", setup, out, csv, "--yes");
+    final var run = CliRunner.run("apply", csv, "-f", setup, "-o", out, "--yes");
     assertEquals(ExitCode.ABORT, run.exitCode());
-    assertTrue(run.err().contains("prices already look split: 2025-01-06 52.5000, 2025-01-10 52.0000"), run.err());
+    assertTrue(run.err().contains("quotes already look split: 2025-01-06 52.5000, 2025-01-10 52.0000"), run.err());
     assertFalse(Files.exists(out));
 
-    assertEquals(ExitCode.OK, CliRunner.run("apply", setup, out, csv, "--yes", "--allow-duplicates").exitCode());
+    assertEquals(ExitCode.OK, CliRunner.run("apply", csv, "-f", setup, "-o", out, "--yes",
+        "--allow-duplicates").exitCode());
   }
 
   @ParameterizedTest(name = "{0}")
   @CsvSource(delimiter = '|', quoteCharacter = '"', textBlock = """
-      zero ratio          | Split,,,2025-01-10,,XX0000000001,,,0,,,,,          | ratio terms must be positive
-      negative ratio      | Split,,,2025-01-10,,XX0000000001,,,-2,,,,,         | ratio terms must be positive
-      zero old shares     | Split,,,2025-01-10,,XX0000000001,,,100:0,,,,,      | ratio terms must be positive
-      one to one          | Split,,,2025-01-10,,XX0000000001,,,1:1,,,,,        | changes nothing
-      not a number        | Split,,,2025-01-10,,XX0000000001,,,abc,,,,,        | bad ratio 'abc'
-      three terms         | Split,,,2025-01-10,,XX0000000001,,,1:2:3,,,,,      | bad ratio '1:2:3'
-      missing ratio       | Split,,,2025-01-10,,XX0000000001,,,,,,,,           | column Value is required
-      owner given         | Split,Depot,,2025-01-10,,XX0000000001,,,2,,,,,     | column Owner is not used by Split
-      no transactions     | Split,,,2025-01-01,,,BETA,,2,,,,,                  | 'Beta' has no transactions before 2025-01-01
-      no prices           | Split,,,2025-01-02,,,BETA,,2,,,,,                  | 'Beta' has no prices before 2025-01-02
+      zero ratio          | Split,,,,,2025-01-10,,XX0000000001,,,0,,,,,          | ratio terms must be positive
+      negative ratio      | Split,,,,,2025-01-10,,XX0000000001,,,-2,,,,,         | ratio terms must be positive
+      zero old shares     | Split,,,,,2025-01-10,,XX0000000001,,,100:0,,,,,      | ratio terms must be positive
+      one to one          | Split,,,,,2025-01-10,,XX0000000001,,,1:1,,,,,        | changes nothing
+      not a number        | Split,,,,,2025-01-10,,XX0000000001,,,abc,,,,,        | bad ratio 'abc'
+      three terms         | Split,,,,,2025-01-10,,XX0000000001,,,1:2:3,,,,,      | bad ratio '1:2:3'
+      missing ratio       | Split,,,,,2025-01-10,,XX0000000001,,,,,,,,           | column Value is required
+      account given       | Split,Depot,,,,2025-01-10,,XX0000000001,,,2,,,,,\
+           | column Cash Account is not used by Split
+      no transactions     | Split,,,,,2025-01-01,,,BETA,,2,,,,,\
+                        | 'Beta' has no transactions before 2025-01-01
+      no quotes           | Split,,,,,2025-01-02,,,BETA,,2,,,,,\
+                        | 'Beta' has no quotes before 2025-01-02
       """)
   void abortsWithoutWriting(final String name, final String row, final String message) throws IOException {
     final var out = dir.resolve("out.xml");
     final var csv = Fixtures.write(dir, "split.csv",
-        "Type,Owner,Cash,Date,Security,ISIN,Ticker,Shares,Value,Fees,Taxes,Note,Feed,Target\n" + row + "\n");
-    final var run = CliRunner.run("apply", setup("0.52"), out, csv, "--yes");
+        "Type,Cash Account,Securities Account,Offset Account,Filter,Date,Security Name,ISIN,Ticker "
+            + "Symbol,Shares,Value,Fees,Taxes,Note,Quote Feed,Target\n" + row + "\n");
+    final var run = CliRunner.run("apply", csv, "-f", setup("0.52"), "-o", out, "--yes");
     assertEquals(ExitCode.ABORT, run.exitCode(), run.out());
     assertTrue(run.err().contains(message), run.err());
     assertFalse(Files.exists(out));
@@ -232,9 +239,9 @@ class SplitTest {
   void ratioRoundsHalfUpWithEightDecimals() {
     final var threeForOne = Decimals.ratio("3:1");
     assertAll(
-        () -> assertEquals(33333333L, threeForOne.price(1_00000000L)),
-        () -> assertEquals(66666667L, threeForOne.price(2_00000000L)),
-        () -> assertEquals(1L, Decimals.ratio("2").price(1L), "0.5 rounds up"),
+        () -> assertEquals(33333333L, threeForOne.quote(1_00000000L)),
+        () -> assertEquals(66666667L, threeForOne.quote(2_00000000L)),
+        () -> assertEquals(1L, Decimals.ratio("2").quote(1L), "0.5 rounds up"),
         () -> assertEquals(30_00000000L, threeForOne.shares(10_00000000L)),
         () -> assertEquals("3:1", threeForOne.label()),
         () -> assertEquals("1:2.5", Decimals.ratio("1.0:2.50").label()),

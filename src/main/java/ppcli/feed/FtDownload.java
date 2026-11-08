@@ -28,7 +28,7 @@ import ppcli.portfolio.Labels;
  * most one year, as html table rows (date, open, high, low, close, volume); the close is kept. FT gives 2 decimals.
  */
 public final class FtDownload {
-  /** Decimal places of FT prices. */
+  /** Decimal places of FT quotes. */
   public static final int DECIMALS = 2;
   private static final String HOST = "markets.ft.com";
   private static final DateTimeFormatter REQUEST_DATE = DateTimeFormatter.ofPattern("yyyy/MM/dd");
@@ -51,7 +51,7 @@ public final class FtDownload {
      *
      * @throws CliException (abort) when FT does not know the fund or the download fails
      */
-    PriceDownload.History fetch(Security security, LocalDate from, LocalDate to);
+    QuoteDownload.History fetch(Security security, LocalDate from, LocalDate to);
   }
 
   /**
@@ -63,7 +63,7 @@ public final class FtDownload {
     return (security, from, to) -> fetch(security, from, to, pause);
   }
 
-  private static PriceDownload.History fetch(final Security security, final LocalDate from, final LocalDate to,
+  private static QuoteDownload.History fetch(final Security security, final LocalDate from, final LocalDate to,
       final Duration pause) {
     final var isin = Labels.orEmpty(security.getIsin()).strip();
     if (isin.isEmpty()) {
@@ -75,7 +75,7 @@ public final class FtDownload {
       tearsheet = parseTearsheet(new WebAccess(HOST, "/data/funds/tearsheet/historical").addParameter("s", symbol)
           .get());
     } catch (final Throwable t) { // PP's logging can throw outside OSGi
-      throw CliException.abort("FT tearsheet of " + symbol + ": " + PriceDownload.message(t));
+      throw CliException.abort("FT tearsheet of " + symbol + ": " + QuoteDownload.message(t));
     }
     if (tearsheet.xid() == null) {
       throw CliException.abort("FT has no fund " + symbol + " (no xid on its tearsheet)");
@@ -100,13 +100,13 @@ public final class FtDownload {
         parseHistory(body).forEach(p -> byDate.put(p.getDate(), p));
       } catch (final Throwable t) { // PP's logging can throw outside OSGi
         throw CliException.abort("download failed for '" + Labels.security(security) + "': " + source + " "
-            + chunk.from() + ".." + chunk.to() + ": " + PriceDownload.message(t));
+            + chunk.from() + ".." + chunk.to() + ": " + QuoteDownload.message(t));
       }
     }
     if (byDate.isEmpty()) {
-      throw CliException.abort("download failed for '" + Labels.security(security) + "': " + source + ": no prices");
+      throw CliException.abort("download failed for '" + Labels.security(security) + "': " + source + ": no quotes");
     }
-    return new PriceDownload.History(List.copyOf(byDate.values()), source, DECIMALS);
+    return new QuoteDownload.History(List.copyOf(byDate.values()), source, DECIMALS);
   }
 
   /**
@@ -146,7 +146,7 @@ public final class FtDownload {
   /** The closes of an ajax response ({@code {"html":"<tr>…</tr>…"}}); rows without a date or a close are skipped. */
   static List<SecurityPrice> parseHistory(final String body) {
     final var html = JsonParser.parseString(body).getAsJsonObject().get("html").getAsString();
-    final var prices = new ArrayList<SecurityPrice>();
+    final var quotes = new ArrayList<SecurityPrice>();
     final var rows = ROW.matcher(html);
     while (rows.find()) {
       final var cells = new ArrayList<String>();
@@ -161,14 +161,14 @@ public final class FtDownload {
       try {
         final var close = new BigDecimal(cells.get(CLOSE).replace(",", "").strip());
         if (date.find() && close.signum() > 0) {
-          prices.add(new SecurityPrice(LocalDate.parse(date.group(1).strip(), ROW_DATE),
+          quotes.add(new SecurityPrice(LocalDate.parse(date.group(1).strip(), ROW_DATE),
               close.movePointRight(Numbers.SHARE_SCALE).longValueExact()));
         }
       } catch (final NumberFormatException | DateTimeParseException | ArithmeticException e) {
         continue;
       }
     }
-    return prices;
+    return quotes;
   }
 
   private static void sleep(final Duration pause) {

@@ -5,14 +5,17 @@ line, with PP's own engine, so the numbers match the app to the cent.
 
 `pp` lets you (or an AI agent) reconcile a portfolio against bank, broker or insurer statements without clicking
 through the UI: read balances and positions at any date, list transactions, declare corrections in one reviewable
-CSV, apply them to a copy, diff, health-check, test quote feeds and finally install the result with a backup.
+CSV, apply them to a copy, diff, run consistency checks, test quote feeds and finally promote the result with a
+backup. Commands and options use the words of the Portfolio Performance app: statement of assets, filters, quotes,
+net deposits, payments, taxonomies...
 
 ```console
-$ pp report portfolio.xml "PEA,Broker cash" 2025-12-31
+$ export PP_FILE=~/finance/portfolio.xml
+$ pp statement 2025-12-31 --accounts "PEA,Broker cash"
 == 2025-12-31
   [cash]  Broker cash      1250.00
   [sec ]  PEA             48210.37
-         MSCI World ETF   120.0000  price=401.7531  (2025-12-31)  value=48210.37
+         MSCI World ETF   120.0000  quote=401.7531  (2025-12-31)  value=48210.37
   TOTAL                   49460.37
 ```
 
@@ -23,13 +26,15 @@ $ pp report portfolio.xml "PEA,Broker cash" 2025-12-31
 
 - **Same engine as the app**: files are loaded and saved with PP's `ClientFactory`, valued with PP's snapshots, and
   quotes fetched with PP's feeds.
-- **Changes as data**: new accounts and securities accounts, groups of accounts, contract fees, buys, sells, deposits, dividends, transfers, prices
-  (added or deleted), splits, new securities, attribute fixes, taxonomy assignments, edits and deletions are rows of a
-  [changes CSV](docs/changes-csv.md). No hand-written code, no XML editing.
-- **Safe by default**: the input file is never written; every lookup must match exactly one object; runs are atomic;
-  re-applying a CSV is caught by a duplicate guard; edits and deletions need `--yes`; the real file is only replaced
-  by `pp install`, which refuses while PP is running and keeps a dated backup.
-- **Readable by humans and machines**: aligned text by default, `--json` on every read command, meaningful exit codes.
+- **Changes as data**: new deposit and securities accounts, filters, contract fees, buys, sells, deposits,
+  dividends, transfers, quotes (added or deleted), splits, new securities, attribute fixes, taxonomy assignments,
+  edits and deletions are rows of a [changes CSV](docs/changes-csv.md) whose columns follow PP's CSV import. No
+  hand-written code, no XML editing.
+- **Safe by default**: the portfolio file is never written; every lookup must match exactly one object; runs are
+  atomic; re-applying a CSV is caught by a duplicate guard; edits and deletions need `--yes`; the portfolio file is
+  only replaced by `pp promote`, which refuses while PP is running and keeps a dated backup.
+- **Readable by humans and machines**: aligned text by default, `--format json` on every read command, `--help` on every
+  command, meaningful exit codes.
 - **Agent-ready**: ships two [Agent Skills](https://agentskills.io) on top of `pp`, usable from any coding agent:
   [`pp-reconcile`](skills/pp-reconcile/SKILL.md), a complete reconciliation workflow, and
   [`pp-analyze`](skills/pp-analyze/SKILL.md), read-only figures for investment decisions.
@@ -82,50 +87,53 @@ On Windows run `gradlew.bat assemble` once (and after changing the sources), the
 
 ## Usage
 
-```
-pp report     <xml> <filter|group> [date ...] [--every year|quarter|month --from d] [--totals | --liquidity "g1;g2"]   balances and positions (with price dates)
-pp alloc      <xml> [filter] --taxonomy <name> [--date d] [--unassigned [--as-changes]]   value and weight per taxonomy category
-pp txns       <xml> <filter> [--from d] [--to d] [--security s]   transactions with UUIDs
-pp securities <xml> [filter] [--held] [--attributes]    identifiers, feed, price range, TER and other attributes
-pp groups     <xml> [--json]                            groups of accounts (PP's custom filters) with their members
-pp fees       <xml> [filter] [--date d] [--contract-fees "name=0.6%"] [--as-changes]   TER and contract fees per account
-pp perf       <xml> <filter|group> [--from d] [--to d] [--by year|quarter|month|account|security]   gain, TTWROR and IRR
-pp flows      <xml> <filter|group> [--from d] [--to d] [--by year|quarter|month]   contributions and withdrawals of a selection
-pp income    <xml> [filter|group] [--from d] [--to d] [--by year|quarter|month] [--securities]   dividends, interest, fees, taxes
-pp risk      <xml> <filter|group> [--from d] [--to d] [--by year|quarter|month]   volatility, semi-deviation, max drawdown
-pp prices     <xml> <security> [--from d] [--to d] [--invalid] [--csv|--as-changes]   price history and latest quote
-pp prices     <xml> <security> --set d=price;d=price | --import prices.csv   Price rows for pp apply
-pp solve      <xml> <portfolio> <date> <targets.csv> [--changes out.csv]   buys/sells that reach target units
-pp apply      <in.xml> <out.xml> <changes.csv> [--dry-run] [--yes]   apply a changes CSV to a copy
-pp cmp        <before.xml> <after.xml> [--brief]        diff by UUID + cross-entry integrity
-pp check      <xml> [filter] [--as-of d] [--min-negative x] [--feeds]   health check, incl. price history (exit 3 on findings)
-pp backfill   <in.xml> <out.xml> <security> [--source ft] [--from d] [--to d] [--overwrite] [--dry-run]   full price history
-pp feed-test  <xml> [filter] [--held]                   test PP's quote feeds
-pp lookup     <ISIN|name> ... [--check]                 find Yahoo tickers (--check flags latest-only ones)
-pp install    <new.xml> <real.xml> --topic <slug>       back up and replace the real file
-pp help [command]
-```
+The full guide, with every command, option and example, is [docs/usage.md](docs/usage.md). `pp help` lists the
+commands and `pp <command> --help` describes one.
 
-`<filter>` is a comma-separated list of case-insensitive substrings of account, portfolio or security names. Read
-commands accept `--json`. Exit codes: `0` ok, `1` usage error, `2` aborted (nothing written), `3` `check` found
-problems or `backfill` got no history.
+Give the portfolio file with `-f <file.xml>`, or once for the session with `export PP_FILE=<file.xml>`.
+
+| | Command | Shows or does |
+|---|---|---|
+| Inspect | [`statement`](docs/usage.md#pp-statement) | cash balances and positions at one or more dates (PP's Statement of Assets) |
+| | [`transactions`](docs/usage.md#pp-transactions) | transactions with their UUIDs |
+| | [`securities`](docs/usage.md#pp-securities) | ISIN, ticker symbol, quote feed, quote range, attributes such as the TER |
+| | [`filters`](docs/usage.md#pp-filters) | PP's filters (named sets of accounts) with their members |
+| | [`taxonomy`](docs/usage.md#pp-taxonomy) | value and weight per category of a taxonomy, e.g. Asset Allocation |
+| Analyze | [`performance`](docs/usage.md#pp-performance) | delta, TTWROR and IRR over a reporting period, per year, account or security |
+| | [`net-deposits`](docs/usage.md#pp-net-deposits) | the deposits and removals behind those figures |
+| | [`payments`](docs/usage.md#pp-payments) | dividends, interest, fees and taxes per period |
+| | [`risk`](docs/usage.md#pp-risk) | volatility, semideviation, maximum drawdown |
+| | [`ter`](docs/usage.md#pp-ter) | value-weighted TER and contract fees with their yearly cost |
+| Quotes | [`quotes`](docs/usage.md#pp-quotes) | historical and latest quotes; Quote rows from a statement; quote feed tests |
+| | [`backfill`](docs/usage.md#pp-backfill) | download the full quote history into a copy |
+| | [`search`](docs/usage.md#pp-search) | find Yahoo ticker symbols for an ISIN or a name |
+| Change | [`rebalance`](docs/usage.md#pp-rebalance) | the buys and sells that reach target shares in a securities account |
+| | [`apply`](docs/usage.md#pp-apply) | apply a changes CSV to a copy |
+| | [`diff`](docs/usage.md#pp-diff) | differences between two files, and a cross-entry check |
+| | [`promote`](docs/usage.md#pp-promote) | back up the portfolio file and replace it with the checked copy |
+| Verify | [`check`](docs/usage.md#pp-check) | consistency checks: negative balances, stale or implausible quotes, broken cross-entries |
+
+Most commands look at all accounts; `--accounts <text,...>` narrows them to the accounts whose name contains one of
+the texts, `--filter <name>` to the accounts of a PP filter. Exit codes: `0` ok, `1` usage error, `2` aborted
+(nothing written), `3` problems found (`check`, `backfill`).
 
 ### A typical session
 
 ```sh
-pp report portfolio.xml savings 2025-12-31            # compare with the statement
-pp txns portfolio.xml savings --from 2025-01-01       # what is booked, with UUIDs
-$EDITOR changes.csv                                   # declare the missing / wrong bookings
-pp apply portfolio.xml /tmp/new.xml changes.csv --dry-run
-pp apply portfolio.xml /tmp/new.xml changes.csv
-pp cmp portfolio.xml /tmp/new.xml                     # only the intended accounts changed?
-pp report /tmp/new.xml savings 2025-12-31             # now equal to the statement?
-pp install /tmp/new.xml portfolio.xml --topic savings-2025   # with PP closed
-pp check portfolio.xml savings --feeds
+export PP_FILE=~/finance/portfolio.xml
+pp statement 2025-12-31 --accounts savings             # compare with the statement
+pp transactions --accounts savings --from 2025-01-01   # what is booked, with UUIDs
+$EDITOR changes.csv                                    # declare the missing or wrong bookings
+pp apply changes.csv -o new.xml --dry-run
+pp apply changes.csv -o new.xml
+pp diff new.xml                                        # only the intended accounts changed?
+pp statement 2025-12-31 --accounts savings -f new.xml  # now equal to the statement?
+pp promote new.xml --topic savings-2025                # with Portfolio Performance closed
+pp check --accounts savings --feeds
 ```
 
-See [docs/changes-csv.md](docs/changes-csv.md) for the CSV reference and [docs/SPEC.md](docs/SPEC.md) for the design,
-the safety rules and the PP API pitfalls this tool works around.
+See [docs/usage.md](docs/usage.md) for the commands, [docs/changes-csv.md](docs/changes-csv.md) for the CSV reference
+and [docs/SPEC.md](docs/SPEC.md) for the design, the safety rules and the PP API pitfalls this tool works around.
 
 ## Use with an AI agent
 
@@ -134,9 +142,9 @@ format (`SKILL.md` with a `name` and `description`), so they are not tied to one
 
 - [`skills/pp-reconcile`](skills/pp-reconcile/SKILL.md) reconciles statements (PDFs, screenshots) into a PP file:
   inventory the documents, compare at statement dates, write the changes CSV, apply to a copy, verify and, after your
-  approval, install.
+  approval, promote.
 - [`skills/pp-analyze`](skills/pp-analyze/SKILL.md) answers questions from the file without changing it: balances and
-  net worth at any date, allocation, contributions and income, cash available, rebalancing amounts, stale prices.
+  net worth at any date, allocation, net deposits and earnings, cash available, rebalancing amounts, stale quotes.
 
 To enable them, link both folders into the skills directory your agent reads (a symlink keeps them up to date with
 the repository; the skills find `pp` at `../../pp`, relative to their real location):
@@ -171,10 +179,10 @@ never publish them.
 | `ppcli` | `Main`, `Cli` (dispatch, help, exit codes) |
 | `ppcli.cli` | argument parsing, exit codes, run context (streams, clock) |
 | `ppcli.command` | one class per sub-command (sealed `Command` interface) |
-| `ppcli.analysis` | read-only computations returning records: balances, transactions, securities, diffs, health checks |
+| `ppcli.analysis` | read-only computations returning records: statement of assets, performance, transactions, securities, diffs, consistency checks |
 | `ppcli.changes` | the changes CSV: reader, row types, applier |
-| `ppcli.portfolio` | access to PP: files, valuation, exact lookups, cross-entry integrity, running-app detection |
-| `ppcli.feed` | quote feed probing and Yahoo lookup through PP's feed classes |
+| `ppcli.portfolio` | access to PP: files, filters, account selection, valuation, exact lookups, cross-entry integrity, running-app detection |
+| `ppcli.feed` | quote feed probing, quote downloads and Yahoo search through PP's feed classes |
 | `ppcli.output` | exact decimals, number formatting, text tables, JSON |
 
 Tests build a synthetic portfolio in code (`src/test/java/ppcli/testing/Fixtures.java`); no real data is needed or
@@ -189,7 +197,7 @@ yet: foreign-currency bookings, encrypted `.portfolio` files.
 ## Disclaimer
 
 pp-cli is a personal project, shared as is in case it is useful to others, without warranty of any kind (see the
-[license](LICENSE)). It changes financial records: keep backups of your files, review every `pp cmp` before `pp install`,
+[license](LICENSE)). It changes financial records: keep backups of your files, review every `pp diff` before `pp promote`,
 and check the results against your statements. It is not financial or tax advice, and neither are the answers of the
 AI skills built on it. Support is best effort.
 

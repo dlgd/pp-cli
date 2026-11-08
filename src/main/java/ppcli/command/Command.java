@@ -9,22 +9,61 @@ import ppcli.cli.RunContext;
 import ppcli.portfolio.AppProcess;
 
 /** A {@code pp} sub-command. */
-public sealed interface Command permits AllocCommand, ApplyCommand, BackfillCommand, CheckCommand, CmpCommand,
-    FeedTestCommand, FeesCommand, FlowsCommand, GroupsCommand, IncomeCommand, InstallCommand, LookupCommand,
-    PerfCommand, PricesCommand, ReportCommand, RiskCommand, SecuritiesCommand, SolveCommand, TxnsCommand {
+public sealed interface Command permits TaxonomyCommand, ApplyCommand, BackfillCommand, CheckCommand, DiffCommand,
+    TerCommand, NetDepositsCommand, FiltersCommand, PaymentsCommand, PromoteCommand, SearchCommand,
+    PerformanceCommand, QuotesCommand, StatementCommand, RiskCommand, SecuritiesCommand, RebalanceCommand,
+    TransactionsCommand {
+
+  /** The headings commands are listed under in {@code pp help}. */
+  enum Section {
+    /** Reading the file as it is. */
+    INSPECT("Inspect"),
+    /** Figures over a reporting period. */
+    ANALYZE("Analyze"),
+    /** Historical quotes and quote feeds. */
+    QUOTES("Quotes"),
+    /** Preparing and installing changes. */
+    CHANGE("Change"),
+    /** Consistency checks. */
+    VERIFY("Verify");
+
+    private final String title;
+
+    Section(final String title) {
+      this.title = title;
+    }
+
+    /** The heading shown in the help. */
+    public String title() {
+      return title;
+    }
+  }
 
   /** The name typed after {@code pp}. */
   String name();
 
-  /** Arguments and options, for help. */
+  /** The heading the command is listed under. */
+  Section section();
+
+  /** Arguments and options after the name, for the usage line. */
   String synopsis();
 
   /** One-line description, for help. */
   String description();
 
-  /** Additional help text (may be empty). */
+  /** What the command does and its options, for {@code pp <command> --help} (may be empty). */
   default String details() {
     return "";
+  }
+
+  /** Example command lines (without explanation), for help. */
+  default List<String> examples() {
+    return List.of();
+  }
+
+  /** Whether the command reads the portfolio file of {@code -f} or {@code PP_FILE}. */
+  default boolean usesFile() {
+    return true;
   }
 
   /** Boolean flags this command accepts (without {@code --}). */
@@ -32,7 +71,7 @@ public sealed interface Command permits AllocCommand, ApplyCommand, BackfillComm
     return Set.of();
   }
 
-  /** Valued options this command accepts (without {@code --}). */
+  /** Valued options this command accepts (without {@code --}), besides {@code --file}. */
   default Set<String> options() {
     return Set.of();
   }
@@ -46,9 +85,10 @@ public sealed interface Command permits AllocCommand, ApplyCommand, BackfillComm
 
   /** All commands in help order, wired for production use. */
   static List<Command> all() {
-    return List.of(new ReportCommand(), new AllocCommand(), new TxnsCommand(), new SecuritiesCommand(),
-        new GroupsCommand(), new FeesCommand(), new PerfCommand(), new FlowsCommand(), new IncomeCommand(), new RiskCommand(), new PricesCommand(), new SolveCommand(), new ApplyCommand(), new CmpCommand(),
-        new BackfillCommand(), new FeedTestCommand(), new LookupCommand(),
-        new InstallCommand(AppProcess.fromEnvironment()), new CheckCommand());
+    return List.of(new StatementCommand(), new TransactionsCommand(), new SecuritiesCommand(), new FiltersCommand(),
+        new TaxonomyCommand(), new PerformanceCommand(), new NetDepositsCommand(), new PaymentsCommand(),
+        new RiskCommand(), new TerCommand(), new QuotesCommand(), new BackfillCommand(), new SearchCommand(),
+        new RebalanceCommand(), new ApplyCommand(), new DiffCommand(), new PromoteCommand(AppProcess.fromEnvironment()),
+        new CheckCommand());
   }
 }

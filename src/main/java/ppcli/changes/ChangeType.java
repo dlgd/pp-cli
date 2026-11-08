@@ -41,15 +41,15 @@ public enum ChangeType {
   PORTFOLIO("Portfolio"),
   /** Change attributes of a deposit or securities account (contract fee). */
   SET_ACCOUNT("SetAccount"),
-  /** Create a group of accounts (a PP client filter). */
-  GROUP("Group"),
-  /** Add or remove members of a group. */
-  SET_GROUP("SetGroup"),
-  /** Add or replace a security price. */
-  PRICE("Price"),
-  /** Delete the security prices at one date or in a date range. */
-  DELETE_PRICE("DeletePrice"),
-  /** Stock split: scales shares and earlier prices of a security, like PP's stock split wizard. */
+  /** Create a PP filter (a named set of deposit and securities accounts). */
+  FILTER("Filter", "Group"),
+  /** Add or remove members of a filter. */
+  SET_FILTER("SetFilter", "SetGroup"),
+  /** Add or replace a security quote. */
+  QUOTE("Quote", "Price"),
+  /** Delete the security quotes at one date or in a date range. */
+  DELETE_QUOTE("DeleteQuote", "DeletePrice"),
+  /** Stock split: scales shares and earlier quotes of a security, like PP's stock split wizard. */
   SPLIT("Split"),
   /** Create a security. */
   SECURITY("Security"),
@@ -64,19 +64,34 @@ public enum ChangeType {
 
   private final String label;
   private final AccountTransaction.Type accountType;
+  private final String legacyLabel;
 
   ChangeType(final String label) {
-    this(label, null);
+    this(label, null, null);
+  }
+
+  ChangeType(final String label, final String legacyLabel) {
+    this(label, null, legacyLabel);
   }
 
   ChangeType(final String label, final AccountTransaction.Type accountType) {
-    this.label = label;
-    this.accountType = accountType;
+    this(label, accountType, null);
   }
 
-  /** The type for a CSV value (exact, case-sensitive). */
+  ChangeType(final String label, final AccountTransaction.Type accountType, final String legacyLabel) {
+    this.label = label;
+    this.accountType = accountType;
+    this.legacyLabel = legacyLabel;
+  }
+
+  /** The type for a CSV value (exact, case-sensitive); the labels of pp 0.1 are accepted. */
   public static Optional<ChangeType> fromLabel(final String label) {
-    return Arrays.stream(values()).filter(t -> t.label.equals(label)).findFirst();
+    return Arrays.stream(values()).filter(t -> t.label.equals(label) || label.equals(t.legacyLabel)).findFirst();
+  }
+
+  /** Whether {@code label} is a row type label of pp 0.1 that has been renamed. */
+  public static boolean isLegacyLabel(final String label) {
+    return Arrays.stream(values()).anyMatch(t -> label.equals(t.legacyLabel));
   }
 
   /** The value written in the CSV. */
@@ -96,6 +111,6 @@ public enum ChangeType {
 
   /** Whether the row changes or removes existing data and therefore needs {@code --yes}. */
   public boolean isDestructive() {
-    return this == EDIT || this == DELETE || this == SPLIT || this == DELETE_PRICE;
+    return this == EDIT || this == DELETE || this == SPLIT || this == DELETE_QUOTE;
   }
 }

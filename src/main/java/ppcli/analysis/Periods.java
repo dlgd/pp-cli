@@ -36,7 +36,8 @@ public final class Periods {
         case "year" -> YEAR;
         case "quarter" -> QUARTER;
         case "month" -> MONTH;
-        default -> throw CliException.usage("bad " + option + " '" + text + "' (expected none, year, quarter or month)");
+        default -> throw CliException.usage("bad " + option + " '" + text + "' (expected none, year, quarter or "
+            + "month)");
       };
     }
   }

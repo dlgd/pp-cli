@@ -22,7 +22,7 @@ class FtDownloadNetworkTest {
         .fetch(security, LocalDate.of(2024, 1, 1), LocalDate.of(2025, 12, 31));
     assertTrue(history.source().startsWith("FT LU0099574567:EUR xid="), history.source());
     assertEquals(2, history.decimals());
-    assertTrue(history.prices().size() > 450, "daily over two years: " + history.prices().size());
-    assertTrue(history.prices().getFirst().getDate().isBefore(LocalDate.of(2024, 1, 10)));
+    assertTrue(history.quotes().size() > 450, "daily over two years: " + history.quotes().size());
+    assertTrue(history.quotes().getFirst().getDate().isBefore(LocalDate.of(2024, 1, 10)));
   }
 }

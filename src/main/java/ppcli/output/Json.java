@@ -9,7 +9,8 @@ import java.io.PrintStream;
 import java.time.LocalDate;
 
 /**
- * JSON output ({@code --json}): pretty-printed, nulls kept, dates as {@code yyyy-mm-dd}, numbers as exact decimals.
+ * JSON output ({@code --format json}): pretty-printed, nulls kept, dates as {@code yyyy-mm-dd}, numbers as exact
+ * decimals.
  * Result records serialize with their component names.
  */
 public final class Json {

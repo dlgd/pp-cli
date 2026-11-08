@@ -35,18 +35,18 @@ public final class Valuation {
     return held;
   }
 
-  /** The last stored price on or before {@code date}. */
-  public static Optional<SecurityPrice> priceOnOrBefore(final Security security, final LocalDate date) {
+  /** The last stored quote on or before {@code date}. */
+  public static Optional<SecurityPrice> quoteOnOrBefore(final Security security, final LocalDate date) {
     return security.getPrices().stream()
         .takeWhile(p -> !p.getDate().isAfter(date))
         .reduce((first, second) -> second);
   }
 
   /**
-   * The stored price exactly at {@code date}. Not {@code Security.getSecurityPrice(date)}, which returns a synthetic
-   * zero price when nothing is stored.
+   * The stored quote exactly at {@code date}. Not {@code Security.getSecurityPrice(date)}, which returns a synthetic
+   * zero quote when nothing is stored.
    */
-  public static Optional<SecurityPrice> storedPrice(final Security security, final LocalDate date) {
+  public static Optional<SecurityPrice> storedQuote(final Security security, final LocalDate date) {
     return security.getPrices().stream().filter(p -> date.equals(p.getDate())).findFirst();
   }
 }

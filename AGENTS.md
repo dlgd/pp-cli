@@ -7,7 +7,8 @@ Instructions for AI coding agents working on this repository. Humans: see [READM
 
 pp-cli (`pp`) inspects, changes and verifies [Portfolio Performance](https://www.portfolio-performance.info) (PP)
 XML files from the command line, using the jars of the local PP installation. Java 21, Gradle, JUnit. Design, safety
-rules and PP API pitfalls: [docs/SPEC.md](docs/SPEC.md). Changes CSV format: [docs/changes-csv.md](docs/changes-csv.md).
+rules and PP API pitfalls: [docs/SPEC.md](docs/SPEC.md). Command guide: [docs/usage.md](docs/usage.md). Changes CSV
+format: [docs/changes-csv.md](docs/changes-csv.md).
 
 ## Commands
 
@@ -39,7 +40,10 @@ A local PP installation is required (found in the usual install folders, else se
 - Commands only parse arguments and render; logic lives in `analysis`, `changes`, `portfolio` and `feed`, returns
   records and is tested.
 - New behaviour comes with a JUnit test. A change to the CSV format or to a command updates
-  `docs/changes-csv.md`, the README and the skills in `skills/`; user-visible changes go in `CHANGELOG.md`.
+  `docs/changes-csv.md`, `docs/usage.md`, the README and the skills in `skills/`; user-visible changes go in
+  `CHANGELOG.md`.
+- Names follow the Portfolio Performance app, one word per concept, in commands, options, output and code: deposit
+  account, securities account, filter, quote, net deposits, earnings, delta (see the table in `docs/usage.md`).
 
 ## Skills
 

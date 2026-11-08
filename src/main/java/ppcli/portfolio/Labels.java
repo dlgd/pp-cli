@@ -23,9 +23,9 @@ public final class Labels {
     };
   }
 
-  /** {@code ACCOUNT} or {@code PORTFOLIO}. */
+  /** {@code DEPOSIT ACCOUNT} or {@code SECURITIES ACCOUNT}. */
   public static String ownerKind(final TransactionOwner<?> owner) {
-    return owner instanceof Account ? "ACCOUNT" : "PORTFOLIO";
+    return owner instanceof Account ? "DEPOSIT ACCOUNT" : "SECURITIES ACCOUNT";
   }
 
   /** PP's transaction type name, e.g. {@code BUY} or {@code DEPOSIT}. */

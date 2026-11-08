@@ -106,7 +106,7 @@ jobs:
           unzip -q "$GITHUB_WORKSPACE"/build/distributions/pp-cli-*.zip
           ./pp-cli/pp --version
           ./pp-cli/pp help > /dev/null
-          set +e; ./pp-cli/pp report missing.xml ""; code=$?; set -e
+          set +e; ./pp-cli/pp statement -f missing.xml; code=$?; set -e
           [ "$code" = 2 ] || { echo "expected exit code 2, got $code"; exit 1; }
           "$JAVA_HOME/bin/java" -jar pp-cli/pp-cli.jar --version
 
@@ -119,7 +119,7 @@ jobs:
           for %%Z in ("%GITHUB_WORKSPACE%\build\distributions\pp-cli-*.zip") do 7z x -y "%%~Z" > nul
           call pp-cli\pp.cmd --version || exit /b 1
           call pp-cli\pp.cmd help > nul || exit /b 1
-          call pp-cli\pp.cmd report missing.xml ""
+          call pp-cli\pp.cmd statement -f missing.xml
           if not "%ERRORLEVEL%"=="2" (echo expected exit code 2, got %ERRORLEVEL% & exit /b 1)
           "%JAVA_HOME%\bin\java.exe" -jar pp-cli\pp-cli.jar --version || exit /b 1
 

@@ -47,7 +47,8 @@ public final class TextTable {
   /** Adds a row; missing trailing cells are empty and {@code null} cells print as empty. */
   public TextTable row(final Object... cells) {
     if (cells.length > headers.size()) {
-      throw new IllegalArgumentException("row has " + cells.length + " cells, table has " + headers.size() + " columns");
+      throw new IllegalArgumentException("row has " + cells.length + " cells, table has " + headers.size() + " "
+          + "columns");
     }
     rows.add(IntStream.range(0, headers.size())
         .mapToObj(i -> i < cells.length ? Objects.toString(cells[i], "") : "")

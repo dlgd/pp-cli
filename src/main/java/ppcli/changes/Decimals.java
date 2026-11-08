@@ -20,9 +20,9 @@ public final class Decimals {
     return scaled(text, Numbers.SHARE_SCALE, "shares");
   }
 
-  /** A unit price scaled by 10^8. */
-  public static long price(final String text) {
-    return scaled(text, Numbers.SHARE_SCALE, "price");
+  /** A unit quote scaled by 10^8. */
+  public static long quote(final String text) {
+    return scaled(text, Numbers.SHARE_SCALE, "quote");
   }
 
   /**
@@ -64,7 +64,7 @@ public final class Decimals {
 
   /**
    * A stock split of {@code newShares} for {@code oldShares}. Conversions are exact and round half-up to PP's fixed
-   * point (10^8 for shares and prices).
+   * point (10^8 for shares and quotes).
    *
    * @param newShares shares after the split
    * @param oldShares shares before the split
@@ -75,13 +75,13 @@ public final class Decimals {
       return divide(BigDecimal.valueOf(shares).multiply(newShares), oldShares);
     }
 
-    /** Scaled price × old / new. */
-    public long price(final long price) {
-      return divide(BigDecimal.valueOf(price).multiply(oldShares), newShares);
+    /** Scaled quote × old / new. */
+    public long quote(final long quote) {
+      return divide(BigDecimal.valueOf(quote).multiply(oldShares), newShares);
     }
 
     /**
-     * Whether a price series going from {@code before} to {@code after} across the split date looks already adjusted:
+     * Whether a quote series going from {@code before} to {@code after} across the split date looks already adjusted:
      * the jump {@code before / after} is closer to 1 than to new/old (compared on a log scale, so
      * {@code (before / after)^2} against new/old).
      */
