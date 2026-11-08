@@ -1,0 +1,18 @@
+# build output
+build/
+.gradle/
+.kotlin/
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+bin/
+
+# personal data: real portfolio files and private test material never go into the repository
+*.xml
+*.portfolio
+testdata/private/

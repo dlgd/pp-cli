@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: Apache-2.0
+# Unit tests against a Portfolio Performance release (latest by default). PP's jars are downloaded into the runner
+# only, never committed or redistributed.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      pp_version:
+        description: "Portfolio Performance version (e.g. 0.89.0), or 'latest'"
+        type: string
+        default: latest
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Resolve PP version
+        id: pp
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PP_VERSION: ${{ inputs.pp_version || 'latest' }}
+        run: |
+          v="$PP_VERSION"
+          if [ "$v" = latest ]; then
+            v=$(gh api repos/buchen/portfolio/releases/latest --jq .tag_name)
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          echo "Portfolio Performance: \`$v\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Cache PP
+        id: pp-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/pp
+          key: pp-${{ steps.pp.outputs.version }}
+
+      - name: Download PP
+        if: steps.pp-cache.outputs.cache-hit != 'true'
+        env:
+          V: ${{ steps.pp.outputs.version }}
+        run: |
+          mkdir -p ~/pp
+          curl -fsSL "https://github.com/buchen/portfolio/releases/download/$V/PortfolioPerformance-$V-linux.gtk.x86_64.tar.gz" \
+            | tar -xz -C ~/pp
+
+      - run: echo "PP_PLUGINS=$HOME/pp/portfolio/plugins" >> "$GITHUB_ENV"
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - run: ./gradlew test
+
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: build/reports/tests/test

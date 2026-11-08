@@ -1,0 +1,9 @@
+pp-cli
+Copyright 2026 The pp-cli contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+pp-cli is an independent project and is not affiliated with or endorsed by Portfolio Performance.
+It does not include or redistribute any part of Portfolio Performance: at build and run time it uses the jars of
+the Portfolio Performance installation present on the user's machine. Portfolio Performance is licensed under the
+Eclipse Public License 1.0, see https://github.com/portfolio-performance/portfolio.
