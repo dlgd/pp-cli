@@ -76,7 +76,8 @@ jobs:
             macOS)
               arch=$([ "$RUNNER_ARCH" = ARM64 ] && echo aarch64 || echo x86_64)
               curl -fsSL -o pp.dmg "$URL/PortfolioPerformance-$V-$arch.dmg"
-              yes | hdiutil attach -nobrowse -readonly -mountpoint /tmp/pp-dmg pp.dmg > /dev/null
+              # "yes" answers a licence prompt if the image has one; it dies of SIGPIPE afterwards (pipefail).
+              { yes || true; } | hdiutil attach -nobrowse -readonly -mountpoint /tmp/pp-dmg pp.dmg > /dev/null
               cp -R /tmp/pp-dmg/*.app ~/pp/
               hdiutil detach /tmp/pp-dmg > /dev/null
               rm pp.dmg ;;
