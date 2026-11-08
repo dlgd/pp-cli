@@ -6,11 +6,24 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Changed
+- Output lines end with `\n` on every platform; piped output is UTF-8 (a terminal keeps its own encoding).
+- `pp install` copies the new file next to the real one and moves it into place, so the real file is never
+  half-written; on Windows, a file held open by a sync client or antivirus is retried for 5 seconds.
+- Java 24+: the JDK's `sun.misc.Unsafe` warnings caused by PP's XStream are silenced.
 - `pp txns` lists each account's own side of a cross-entry: a deposit account now shows the cash side of its buys
   and sells, the receiving account of a transfer its `TRANSFER_IN` row (`pp txns "Cash A,Depot"` lists a buy twice,
   once per side, with different UUIDs). `Edit` and `Delete` rows accept the UUID of either side.
 
 ### Added
+- Windows and macOS support. `pp-cli.jar` now starts with a small bootstrap that finds Portfolio Performance itself
+  (usual install folders per platform, the PP whose bundled Java runs it, or `PP_PLUGINS`) and loads its jars, so
+  `java -jar pp-cli.jar` works anywhere. New `pp.cmd` launcher for Windows; `pp` is now POSIX sh (no bash or GNU
+  tools needed). Both prefer PP's bundled Java (`PP_JAVA` overrides).
+- Release archive `pp-cli-<version>.zip` (jar, launchers, docs, skills) on GitHub releases: no JDK or build needed.
+- A PP update that breaks pp-cli is reported as a version mismatch naming both versions instead of a stack trace.
+- `;`-separated CSVs as Excel writes them in French or German, with decimal commas in numeric columns.
+- `pp --classpath`: PP's jars, for one-off programs against PP's API.
+- CI on Linux, Windows and macOS, and weekly against the latest PP release.
 - `pp groups <xml> [--json]`: PP's groups of accounts (custom filters) in menu order, with their members (deposit or
   securities account, trimmed name, weight when not 100%); a member whose account no longer exists shows its UUID.
   Gives the exact names `pp report`, `--liquidity`, `perf`, `flows`, `income` and `risk` take.

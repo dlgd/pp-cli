@@ -10,7 +10,12 @@ pp cmp portfolio.xml /tmp/new.xml                           # review what change
 
 ## Format
 
-- UTF-8, comma-separated, RFC 4180 quoting (quote cells containing commas), header line required.
+- UTF-8 (a byte order mark is fine), comma-separated, RFC 4180 quoting (quote cells containing commas), header line
+  required.
+- Spreadsheet exports with `;` separators (Excel in French, German…) are read too: when the header has a `;` and no
+  `,`, fields are split on `;` and `Shares`, `Value`, `Fees` and `Taxes` accept a decimal comma (`1234,56`).
+  Thousands separators (`1 234,56`, `1,234.56`) are refused. Other values (`Target`) keep `.` decimals. The same
+  holds for `pp prices --import` (`Price`/`Value`) and `pp solve` targets (`Shares`).
 - Lines starting with `#` are comments; blank lines are ignored.
 - Columns, in any order (missing columns read as empty, unknown columns are an error):
 

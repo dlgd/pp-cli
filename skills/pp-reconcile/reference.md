@@ -54,4 +54,4 @@
 // ClientFactory.save(c, new File(out));
 ```
 Amounts are in cents (long), shares ×1e8, prices ×1e8. Assert match counts and abort on mismatch. Compile and run with
-PP's jars on the classpath (`build/pp-cli.classpath` of the pp-cli repository lists them), then verify with `pp cmp` / `pp check`.
+PP's jars on the classpath (`java -cp "$(pp --classpath)" Fix.java in.xml out.xml`), then verify with `pp cmp` / `pp check`.

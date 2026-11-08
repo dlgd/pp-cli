@@ -25,14 +25,27 @@ base because it cannot write and does not use PP's engine. Its `validate` idea l
 
 ## 2. Runtime and build
 
-- Java 21. PP is not on Maven Central: the build compiles against the jars of the local PP installation
-  (`PP_PLUGINS`, default `~/.local/share/portfolio/plugins`), which are never copied or redistributed.
+- Java 21 (Linux, Windows, macOS). PP is not on Maven Central: the build compiles against the jars of the local PP
+  installation (`PP_PLUGINS`, else the platform's usual install folder), which are never copied or redistributed.
 - Classpath: the **highest** `name.abuchen.portfolio_<version>.jar` (several versions can coexist after updates) plus
   every other jar of the folder except other core versions, `*.ui_*`, `bootstrap` and `pdfbox`. Gson and commons-csv
   come from the same folder, so pp-cli has no third-party runtime dependency of its own.
-- Gradle (wrapper) builds `build/libs/pp-cli.jar` and writes the runtime classpath to `build/pp-cli.classpath`.
-  The `pp` launcher rebuilds when sources, the build script or the PP installation changed, then runs the jar and
-  filters PP's harmless OSGi warnings from stderr.
+- Gradle (wrapper) builds `build/libs/pp-cli.jar`; `./gradlew distZip` the release archive (jar, launchers, docs,
+  skills), published by `.github/workflows/release.yml` on a `v*` tag. The manifest records the PP core version
+  compiled against (`PP-Core-Version`).
+- Start-up (`ppcli.boot`, JDK only, no PP class): `Boot` finds the plugins folder (`PpInstall`: `PP_PLUGINS`, else
+  the folder of the bundled Java running it, else the platform's usual install folders), builds the classpath above
+  in a class loader of its own with the jar itself, and runs `ppcli.Main`. A `LinkageError` (PP changed an API
+  pp-cli uses) is reported as a version mismatch naming both versions. It drops PP's harmless OSGi warnings from
+  stderr. On Java 24+ it restarts once with `--sun-misc-unsafe-memory-access=allow` (unknown to Java 21) to silence
+  the JDK's warnings about XStream's use of `sun.misc.Unsafe`, which bypass `System.err`. `pp --classpath` prints the
+  classpath for one-off programs.
+- Launchers: `pp` (POSIX sh) and `pp.cmd` run the jar next to them (release) or `build/libs/pp-cli.jar` (checkout;
+  `pp` rebuilds it when sources changed, `pp.cmd` only when missing) with `PP_JAVA`, else PP's bundled Java
+  (`plugins/name.abuchen.zulu.jre.*/jre`), else `JAVA_HOME`, else `java` on the PATH.
+- Output: `println` ends lines with `\n` on every platform; stdout/stderr are UTF-8 except on an interactive terminal,
+  which gets its own encoding (Windows console code page). Files are replaced by a move in the same folder, atomic
+  where supported, retried for 5 s when Windows reports the target in use (antivirus, indexer, sync clients).
 - Tests: JUnit 6 on synthetic files (`./gradlew test`); tests calling Yahoo are tagged `network`
   (`./gradlew networkTest`).
 
@@ -130,8 +143,9 @@ rows first), atomically; `Group`/`SetGroup` rows edit PP's custom filters; `SetA
   `inception`, the default start), then `markets.ft.com/data/equities/ajax/get-historical-prices?startDate=yyyy/MM/dd
   &endDate=…&symbol=<xid>` per year at most, a JSON object whose `html` holds table rows (long date, open, high, low,
   close, volume; thousands separated by commas). FT gives 2 decimals; the security's feed is not touched.
-- `install` detects PP by matching `/proc/<pid>/cmdline` against `PortfolioPerformance`, excluding its own process
-  tree (`PP_CLI_PROC_PATTERN` overrides the pattern for tests).
+- `install` detects PP by matching the command line against `PortfolioPerformance` (Linux: `/proc/<pid>/cmdline`;
+  Windows and macOS: the executable path from `ProcessHandle.Info`), excluding its own process tree
+  (`PP_CLI_PROC_PATTERN` overrides the pattern for tests).
 - PP UI names for messages to users: right-click a security → *Quotes → Update quotes online*; settings
   *General → Update Quotes*.
 

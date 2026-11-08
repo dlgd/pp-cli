@@ -69,11 +69,20 @@ public final class InstallCommand implements Command {
 
     PortfolioFiles.load(source); // must load with PP's ClientFactory
     final var backup = backupPath(real, topic, context.today());
+    // Copy next to the real file first, then move it over in one step: the real file is never half-written.
+    final var tmp = real.toAbsolutePath().getParent().resolve("." + real.getFileName() + ".pp-install.xml");
     try {
       Files.copy(real, backup, StandardCopyOption.COPY_ATTRIBUTES);
-      Files.copy(source, real, StandardCopyOption.REPLACE_EXISTING);
+      Files.copy(source, tmp, StandardCopyOption.REPLACE_EXISTING);
+      PortfolioFiles.replace(tmp, real);
     } catch (final IOException e) {
-      throw CliException.abort("copy failed: " + e.getMessage());
+      throw CliException.abort("install failed, " + real.getFileName() + " is unchanged: " + e.getMessage());
+    } finally {
+      try {
+        Files.deleteIfExists(tmp);
+      } catch (final IOException ignored) {
+        // best effort: a stale temp file is harmless and overwritten next time
+      }
     }
     ClientDiff.compare(PortfolioFiles.load(backup), PortfolioFiles.load(real)).print(context.out(), true);
     context.out().println("backup: " + backup);

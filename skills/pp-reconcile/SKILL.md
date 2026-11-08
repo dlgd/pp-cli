@@ -23,9 +23,10 @@ and verified. Work read-only first, change a **copy**, verify, then (only after 
 - Find the file: `RECENT_FILES` in `<PP workspace>/.metadata/.plugins/org.eclipse.core.runtime/.settings/name.abuchen.portfolio.ui.prefs`
   (workspace is often `~/.PortfolioPerformance/workspace`), or ask. Plain `.xml` only (`.portfolio` zip/encrypted is not handled).
 - Tool: **`pp`** from the pp-cli repository that contains this skill (`../../pp`; usually symlinked onto the PATH,
-  see the repository README; design in `docs/SPEC.md`, CSV reference in `docs/changes-csv.md`). Needs a JDK ≥ 21
-  (`sudo apt install openjdk-21-jdk-headless`, suggest `! sudo ...` to the user); builds itself on first use against
-  PP's jars in `~/.local/share/portfolio/plugins` (override with `PP_PLUGINS`). `pp help [command]` for details.
+  see the repository README; design in `docs/SPEC.md`, CSV reference in `docs/changes-csv.md`). Needs Java ≥ 21
+  (PP's bundled one on Windows/macOS; on Linux e.g. `sudo apt install openjdk-21-jre-headless`, suggest `! sudo ...`
+  to the user); finds PP's usual install folder itself (override with `PP_PLUGINS`, Java with `PP_JAVA`). On Windows
+  the launcher is `pp.cmd`. `pp help [command]` for details.
   `<filter>` = comma-separated case-insensitive name substrings. Exit codes: 0 ok, 1 usage, 2 abort (nothing written),
   3 `check` found problems or `backfill` got no history. Every read command takes `--json`.
   - `pp report <xml> <filter> [date ...]` (filter: name substrings, or the exact name of a PP group) cash balances, positions (shares, price **and its date**, value), totals, via PP's valuation engine.

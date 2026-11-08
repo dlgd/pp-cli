@@ -23,6 +23,7 @@ import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVPrinter;
 import ppcli.changes.ChangeCsv;
 import ppcli.changes.ChangeType;
+import ppcli.changes.CsvInput;
 import ppcli.changes.Decimals;
 import ppcli.cli.CliException;
 import ppcli.output.Numbers;
@@ -83,7 +84,9 @@ public final class UnitSolver {
       throw CliException.abort("file not found: " + csv);
     }
     final var file = csv.getFileName().toString();
+    final var delimiter = CsvInput.delimiter(csv);
     final var format = CSVFormat.DEFAULT.builder()
+        .setDelimiter(delimiter)
         .setHeader()
         .setSkipHeaderRecord(true)
         .setIgnoreEmptyLines(true)
@@ -102,7 +105,8 @@ public final class UnitSolver {
         final var name = record.get(header.indexOf(ChangeCsv.SECURITY));
         try {
           final var security = security(client, name);
-          if (targets.put(security, Decimals.shares(record.get(header.indexOf(ChangeCsv.SHARES)))) != null) {
+          if (targets.put(security, Decimals.shares(
+              CsvInput.number(record.get(header.indexOf(ChangeCsv.SHARES)), delimiter))) != null) {
             throw CliException.abort("security '" + Labels.security(security) + "' is listed twice");
           }
         } catch (final CliException e) {

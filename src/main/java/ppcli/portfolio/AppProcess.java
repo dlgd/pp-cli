@@ -40,13 +40,21 @@ public record AppProcess(String pattern) {
         .findFirst();
   }
 
+  private static final boolean PROC = Files.isDirectory(Path.of("/proc/self"));
+
   private static String commandLine(final ProcessHandle process) {
-    // /proc/<pid>/cmdline shows argv[0] as the process set it; ProcessHandle.Info only knows the executable.
-    try {
-      return new String(Files.readAllBytes(Path.of("/proc", Long.toString(process.pid()), "cmdline")),
-          StandardCharsets.UTF_8).replace('\0', ' ');
-    } catch (final IOException | RuntimeException e) {
-      return process.info().commandLine().orElse(process.info().command().orElse(""));
+    // Linux: /proc/<pid>/cmdline shows argv[0] as the process set it; ProcessHandle.Info only knows the executable.
+    // Windows and macOS: the executable's path (...\PortfolioPerformance.exe,
+    // PortfolioPerformance.app/Contents/MacOS/PortfolioPerformance).
+    if (PROC) {
+      try {
+        return new String(Files.readAllBytes(Path.of("/proc", Long.toString(process.pid()), "cmdline")),
+            StandardCharsets.UTF_8).replace('\0', ' ');
+      } catch (final IOException | RuntimeException e) {
+        // process gone or not readable: fall back to what the JDK knows
+      }
     }
+    final var info = process.info();
+    return info.commandLine().orElse("") + " " + info.command().orElse("");
   }
 }

@@ -2,22 +2,42 @@
 // pp-cli build.
 //
 // Portfolio Performance (PP) is not published to Maven Central: the code compiles and runs against the jars of the
-// local PP installation (directory PP_PLUGINS, default ~/.local/share/portfolio/plugins). They are never copied or
-// redistributed. Gson and commons-csv are taken from that same directory.
+// local PP installation (directory PP_PLUGINS, else the platform's usual install folder). They are never copied or
+// redistributed. Gson and commons-csv are taken from that same directory. At run time ppcli.boot.Boot finds them the
+// same way (ppcli.boot.PpInstall): keep the folder list and the jar selection below in sync with it.
 
 plugins {
     java
 }
 
 group = "ppcli"
-version = "0.1.0-SNAPSHOT"
+version = providers.gradleProperty("ppCliVersion").getOrElse("0.1.0-SNAPSHOT")
 
 val junitVersion = "6.1.3"
 
-val ppPluginsDir: File = file(
-    providers.environmentVariable("PP_PLUGINS")
-        .getOrElse("${System.getProperty("user.home")}/.local/share/portfolio/plugins")
-)
+/** PP_PLUGINS, else the first usual install folder holding PP's core jar (as ppcli.boot.PpInstall.candidates). */
+fun defaultPluginsDir(): File {
+    val home = System.getProperty("user.home")
+    val os = System.getProperty("os.name").lowercase()
+    val candidates = when {
+        os.startsWith("windows") -> listOfNotNull(
+            System.getenv("LOCALAPPDATA")?.let { "$it/Programs/PortfolioPerformance" },
+            System.getenv("ProgramFiles")?.let { "$it/PortfolioPerformance" },
+            System.getenv("ProgramFiles")?.let { "$it/Portfolio Performance" },
+            "$home/PortfolioPerformance", "$home/portfolio",
+        ).map { "$it/plugins" }
+        os.startsWith("mac") -> listOf("/Applications", "$home/Applications").flatMap {
+            listOf("$it/PortfolioPerformance.app/Contents/Eclipse/plugins",
+                "$it/Portfolio Performance.app/Contents/Eclipse/plugins")
+        }
+        else -> listOf("$home/.local/share/portfolio", "/opt/portfolio", "/opt/PortfolioPerformance",
+            "/usr/lib/portfolio", "$home/portfolio", "$home/PortfolioPerformance").map { "$it/plugins" }
+    }.map(::file)
+    return candidates.firstOrNull { dir -> dir.listFiles()?.any { coreVersion(it) != null } == true }
+        ?: candidates.first()
+}
+
+val ppPluginsDir: File = providers.environmentVariable("PP_PLUGINS").map(::file).getOrElse(defaultPluginsDir())
 
 /** Version of a `name.abuchen.portfolio_<version>.jar`, or null for any other file. */
 fun coreVersion(jar: File): List<Int>? =
@@ -45,6 +65,13 @@ fun ppClasspath(dir: File): List<File> {
 }
 
 val portfolioPerformance = files(provider { ppClasspath(ppPluginsDir) })
+
+/** The PP core version compiled against, recorded in the manifest so Boot can name it on a mismatch. */
+val ppCoreVersion: String = ppPluginsDir.listFiles().orEmpty().mapNotNull(::coreVersion)
+    .maxWithOrNull { a, b ->
+        a.zip(b).map { (x, y) -> x.compareTo(y) }.firstOrNull { it != 0 } ?: a.size.compareTo(b.size)
+    }
+    ?.joinToString(".") ?: "?"
 
 java {
     toolchain {
@@ -76,7 +103,8 @@ tasks.jar {
     }
     manifest {
         attributes(
-            "Main-Class" to "ppcli.Main",
+            "Main-Class" to "ppcli.boot.Boot",
+            "PP-Core-Version" to ppCoreVersion,
             "Implementation-Title" to "pp-cli",
             "Implementation-Version" to project.version,
             "Bundle-License" to "Apache-2.0",
@@ -107,18 +135,20 @@ val networkTest = tasks.register<Test>("networkTest") {
     }
 }
 
-/** Writes PP's runtime classpath for the `pp` launcher script (build/pp-cli.classpath). */
-val launcherClasspath = tasks.register("launcherClasspath") {
-    description = "Writes the runtime classpath used by the pp launcher."
-    val out = layout.buildDirectory.file("pp-cli.classpath")
-    val classpath: FileCollection = portfolioPerformance
-    inputs.files(classpath)
-    outputs.file(out)
-    doLast {
-        out.get().asFile.writeText(classpath.files.joinToString(File.pathSeparator) + "\n")
+/**
+ * The release archive build/distributions/pp-cli-<version>.zip: the jar, both launchers, docs and skills in a
+ * pp-cli/ folder. Unzip anywhere and run pp (Linux, macOS) or pp.cmd (Windows).
+ */
+val distZip = tasks.register<Zip>("distZip") {
+    description = "Builds the release archive with the jar, the launchers, the docs and the skills."
+    group = "distribution"
+    archiveFileName = "pp-cli-${project.version}.zip"
+    destinationDirectory = layout.buildDirectory.dir("distributions")
+    into("pp-cli") {
+        from(tasks.jar)
+        from("pp") { filePermissions { unix("rwxr-xr-x") } }
+        from("pp.cmd", "LICENSE", "NOTICE", "README.md", "CHANGELOG.md")
+        into("docs") { from("docs") }
+        into("skills") { from("skills") }
     }
-}
-
-tasks.assemble {
-    dependsOn(launcherClasspath)
 }

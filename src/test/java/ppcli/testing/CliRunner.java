@@ -2,7 +2,6 @@
 package ppcli.testing;
 
 import java.io.ByteArrayOutputStream;
-import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -12,6 +11,7 @@ import java.util.List;
 import ppcli.Cli;
 import ppcli.cli.ExitCode;
 import ppcli.cli.RunContext;
+import ppcli.cli.Streams;
 import ppcli.command.Command;
 
 /** Runs the CLI in-process with captured output and a fixed clock ({@link #TODAY}). */
@@ -40,8 +40,8 @@ public final class CliRunner {
     final var out = new ByteArrayOutputStream();
     final var err = new ByteArrayOutputStream();
     final var clock = Clock.fixed(TODAY.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
-    final var context = new RunContext(new PrintStream(out, true, StandardCharsets.UTF_8),
-        new PrintStream(err, true, StandardCharsets.UTF_8), clock);
+    final var context = new RunContext(Streams.lf(out, StandardCharsets.UTF_8), Streams.lf(err, StandardCharsets.UTF_8),
+        clock);
     final var exitCode = new Cli(context, commands).run(Arrays.stream(args).map(Object::toString).toList());
     return new Result(exitCode, out.toString(StandardCharsets.UTF_8), err.toString(StandardCharsets.UTF_8));
   }

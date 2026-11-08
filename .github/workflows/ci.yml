@@ -1,16 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
-# Unit tests against a Portfolio Performance release (latest by default). PP's jars are downloaded into the runner
-# only, never committed or redistributed.
+# Unit tests and a launcher smoke test on Linux, Windows and macOS against a Portfolio Performance release (latest by
+# default; weekly, to notice a PP release that breaks pp-cli). PP is downloaded into the runner only, never committed
+# or redistributed.
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "17 5 * * 1"
   workflow_dispatch:
     inputs:
       pp_version:
-        description: "Portfolio Performance version (e.g. 0.89.0), or 'latest'"
+        description: "Portfolio Performance version (e.g. 0.90.0), or 'latest'"
         type: string
         default: latest
 
@@ -19,7 +22,14 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v7
 
@@ -34,7 +44,7 @@ jobs:
             v=$(gh api repos/buchen/portfolio/releases/latest --jq .tag_name)
           fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
-          echo "Portfolio Performance: \`$v\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Portfolio Performance on ${{ runner.os }}: \`$v\`" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/setup-java@v6
         with:
@@ -46,25 +56,74 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/pp
-          key: pp-${{ steps.pp.outputs.version }}
+          key: pp-${{ runner.os }}-${{ runner.arch }}-${{ steps.pp.outputs.version }}
 
+      # Windows: the zip the installer is built from, with PP's bundled Java (exercised by pp.cmd below).
       - name: Download PP
         if: steps.pp-cache.outputs.cache-hit != 'true'
         env:
           V: ${{ steps.pp.outputs.version }}
+          URL: https://github.com/buchen/portfolio/releases/download/${{ steps.pp.outputs.version }}
         run: |
           mkdir -p ~/pp
-          curl -fsSL "https://github.com/buchen/portfolio/releases/download/$V/PortfolioPerformance-$V-linux.gtk.x86_64.tar.gz" \
-            | tar -xz -C ~/pp
+          case "$RUNNER_OS" in
+            Linux)
+              curl -fsSL "$URL/PortfolioPerformance-$V-linux.gtk.x86_64.tar.gz" | tar -xz -C ~/pp ;;
+            Windows)
+              curl -fsSL -o pp.zip "$URL/PortfolioPerformance-distro-$V-win32.win32.x86_64.zip"
+              7z x -y -o"$HOME/pp" pp.zip > /dev/null
+              rm pp.zip ;;
+            macOS)
+              arch=$([ "$RUNNER_ARCH" = ARM64 ] && echo aarch64 || echo x86_64)
+              curl -fsSL -o pp.dmg "$URL/PortfolioPerformance-$V-$arch.dmg"
+              yes | hdiutil attach -nobrowse -readonly -mountpoint /tmp/pp-dmg pp.dmg > /dev/null
+              cp -R /tmp/pp-dmg/*.app ~/pp/
+              hdiutil detach /tmp/pp-dmg > /dev/null
+              rm pp.dmg ;;
+          esac
 
-      - run: echo "PP_PLUGINS=$HOME/pp/portfolio/plugins" >> "$GITHUB_ENV"
+      - name: Locate PP
+        run: |
+          core=$(find ~/pp -name 'name.abuchen.portfolio_*.jar' -path '*/plugins/*' | head -n 1)
+          [ -n "$core" ] || { echo "no PP core jar under ~/pp"; find ~/pp -maxdepth 4; exit 1; }
+          plugins=$(dirname "$core")
+          if [ "$RUNNER_OS" = Windows ]; then plugins=$(cygpath -w "$plugins"); fi
+          echo "PP_PLUGINS=$plugins" >> "$GITHUB_ENV"
+          echo "plugins: $plugins"
+          ls -d "$(dirname "$core")"/name.abuchen.zulu.jre.* 2>/dev/null \
+            && find "$(dirname "$core")"/name.abuchen.zulu.jre.* -maxdepth 5 -name 'java*' -path '*bin*' \
+            || echo "no bundled Java"
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - run: ./gradlew test
+      - run: ./gradlew build distZip
+
+      - name: Smoke test the release archive (Linux, macOS)
+        if: runner.os != 'Windows'
+        run: |
+          mkdir -p "$RUNNER_TEMP/dist" && cd "$RUNNER_TEMP/dist"
+          unzip -q "$GITHUB_WORKSPACE"/build/distributions/pp-cli-*.zip
+          ./pp-cli/pp --version
+          ./pp-cli/pp help > /dev/null
+          set +e; ./pp-cli/pp report missing.xml ""; code=$?; set -e
+          [ "$code" = 2 ] || { echo "expected exit code 2, got $code"; exit 1; }
+          "$JAVA_HOME/bin/java" -jar pp-cli/pp-cli.jar --version
+
+      - name: Smoke test the release archive (Windows)
+        if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          mkdir "%RUNNER_TEMP%\dist"
+          cd /d "%RUNNER_TEMP%\dist"
+          for %%Z in ("%GITHUB_WORKSPACE%\build\distributions\pp-cli-*.zip") do 7z x -y "%%~Z" > nul
+          call pp-cli\pp.cmd --version || exit /b 1
+          call pp-cli\pp.cmd help > nul || exit /b 1
+          call pp-cli\pp.cmd report missing.xml ""
+          if not "%ERRORLEVEL%"=="2" (echo expected exit code 2, got %ERRORLEVEL% & exit /b 1)
+          "%JAVA_HOME%\bin\java.exe" -jar pp-cli\pp-cli.jar --version || exit /b 1
 
       - if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: test-reports
+          name: test-reports-${{ runner.os }}
           path: build/reports/tests/test

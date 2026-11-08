@@ -36,23 +36,49 @@ $ pp report portfolio.xml "PEA,Broker cash" 2025-12-31
 
 ## Requirements
 
-- Linux (macOS should work but is untested; `install`'s running-app detection reads `/proc` and falls back to
-  process info elsewhere).
-- [Portfolio Performance](https://www.portfolio-performance.info) installed. Its jars are expected in
-  `~/.local/share/portfolio/plugins`; set `PP_PLUGINS` to the `plugins` folder of your installation otherwise.
-- A JDK 21 (`sudo apt install openjdk-21-jdk-headless`). Gradle is downloaded by the wrapper.
+- Linux, Windows or macOS. Linux is used daily; Windows and macOS pass the automated tests but have seen little real
+  use yet: reports are welcome.
+- [Portfolio Performance](https://www.portfolio-performance.info) installed. pp-cli finds it in the usual install
+  folders (`%LOCALAPPDATA%\Programs\PortfolioPerformance` on Windows, `/Applications/PortfolioPerformance.app` on
+  macOS, `~/.local/share/portfolio` or `/opt/portfolio` on Linux); otherwise set `PP_PLUGINS` to the `plugins`
+  folder of your installation.
+- Java 21 or newer. The Windows installer and the macOS app of PP include one, which pp-cli uses; on Linux install
+  one (`sudo apt install openjdk-21-jre-headless`) or set `PP_JAVA` to a `java` executable.
 - Plain `.xml` PP files (not the encrypted or zipped `.portfolio` format).
 
 ## Install
 
+Download `pp-cli-<version>.zip` from the [releases](https://github.com/dlgd/pp-cli/releases), unzip it anywhere and
+put the `pp-cli` folder on your PATH:
+
+```sh
+# Linux, macOS
+unzip pp-cli-*.zip -d ~/.local/share
+ln -s ~/.local/share/pp-cli/pp ~/.local/bin/pp
+pp --version
+```
+
+```bat
+rem Windows: unzip, then add the pp-cli folder to your user PATH (Settings > "Edit environment variables for your
+rem account"), open a new terminal and run:
+pp --version
+```
+
+`java -jar pp-cli.jar ...` works too. pp-cli contains no code of Portfolio Performance: it runs against your
+installation, so a PP update needs no new pp-cli unless PP changed something pp-cli uses; `pp` then says so.
+
+### From source
+
+Needs a JDK 21 or newer; Gradle is downloaded by the wrapper.
+
 ```sh
 git clone https://github.com/dlgd/pp-cli.git
 cd pp-cli
-./pp --version                       # builds on first run
+./pp --version                       # builds on first run, rebuilds when the sources change
 ln -s "$PWD/pp" ~/.local/bin/pp      # put it on your PATH
 ```
 
-The launcher rebuilds automatically when the sources or your PP installation change.
+On Windows run `gradlew.bat assemble` once (and after changing the sources), then `pp.cmd`.
 
 ## Usage
 
@@ -146,7 +172,8 @@ committed. Put private test material in `testdata/private/`, which is git-ignore
 
 ## Status
 
-Version 0.1, used for real reconciliations of insurance, brokerage and employee-savings accounts. Not supported yet: foreign-currency bookings, encrypted `.portfolio` files.
+Version 0.1, used for real reconciliations of insurance, brokerage and employee-savings accounts on Linux. Not supported
+yet: foreign-currency bookings, encrypted `.portfolio` files.
 
 ## Disclaimer
 

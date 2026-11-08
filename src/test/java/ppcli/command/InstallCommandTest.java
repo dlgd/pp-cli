@@ -54,6 +54,7 @@ class InstallCommandTest {
     assertArrayEquals(Files.readAllBytes(changed), Files.readAllBytes(real));
     assertTrue(run.out().contains("ACCOUNT   Cash A: 0 -> 1"), run.out());
     assertTrue(run.out().contains("backup: " + backup), run.out());
+    assertTrue(Files.notExists(dir.resolve(".portfolio.xml.pp-install.xml")), "temporary copy removed");
 
     assertEquals(ExitCode.OK, install().exitCode());
     assertTrue(Files.exists(dir.resolve("portfolio." + CliRunner.TODAY + ".pre-test-topic-2.xml")));

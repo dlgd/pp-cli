@@ -68,7 +68,9 @@ public final class PriceImport {
       throw CliException.abort("file not found: " + csv);
     }
     final var file = csv.getFileName().toString();
-    final var format = CSVFormat.DEFAULT.builder().setHeader().setSkipHeaderRecord(true).setIgnoreEmptyLines(true)
+    final var delimiter = CsvInput.delimiter(csv);
+    final var format = CSVFormat.DEFAULT.builder().setDelimiter(delimiter).setHeader().setSkipHeaderRecord(true)
+        .setIgnoreEmptyLines(true)
         .setCommentMarker('#').setIgnoreSurroundingSpaces(true).get();
     final var rows = new ArrayList<Row>();
     try (final var reader = Files.newBufferedReader(csv, StandardCharsets.UTF_8);
@@ -86,7 +88,8 @@ public final class PriceImport {
           if (target == null) {
             throw CliException.abort("no Security given and the filter matches several securities");
           }
-          rows.add(new Row(target, Args.parseDate(record.get(date)), price(record.get(price))));
+          final var value = price(CsvInput.number(record.get(price), delimiter));
+          rows.add(new Row(target, Args.parseDate(record.get(date)), value));
         } catch (final CliException e) {
           throw CliException.abort(where + e.getMessage());
         }

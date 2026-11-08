@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVPrinter;
@@ -57,6 +58,9 @@ public final class ChangeCsv {
 
   private static final String LEGACY_SECURITY = "Security Name";
 
+  /** Columns that hold plain decimals, where a {@code ;} file may use a decimal comma. */
+  private static final Set<String> NUMERIC = Set.of(SHARES, VALUE, FEES, TAXES);
+
   private ChangeCsv() {}
 
   /**
@@ -89,7 +93,9 @@ public final class ChangeCsv {
       throw CliException.abort("file not found: " + csv);
     }
     final var file = csv.getFileName().toString();
+    final var delimiter = CsvInput.delimiter(csv);
     final var format = CSVFormat.DEFAULT.builder()
+        .setDelimiter(delimiter)
         .setHeader()
         .setSkipHeaderRecord(true)
         .setIgnoreEmptyLines(true)
@@ -106,7 +112,8 @@ public final class ChangeCsv {
         }
         final var values = new HashMap<String, String>();
         for (var i = 0; i < record.size(); i++) {
-          values.put(header.get(i), record.get(i));
+          final var column = header.get(i);
+          values.put(column, NUMERIC.contains(column) ? CsvInput.number(record.get(i), delimiter) : record.get(i));
         }
         if (values.values().stream().anyMatch(v -> !v.isBlank())) {
           rows.add(new ChangeRow(line, values));

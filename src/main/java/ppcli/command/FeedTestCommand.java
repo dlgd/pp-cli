@@ -76,7 +76,7 @@ public final class FeedTestCommand implements Command {
   /** One line per probed security, e.g. {@code OK   name ticker YAHOO hist=20 [first .. last price] latest=…}. */
   static void printLine(final FeedProbe.Result r, final PrintStream out) {
     final var style = NumberStyle.DEFAULT;
-    out.printf("%-4s %-50s %-14s %-8s hist=%s [%s .. %s %s] latest=%s%s%n",
+    out.printf("%-4s %-50s %-14s %-8s hist=%s [%s .. %s %s] latest=%s%s\n",
         r.ok() ? "OK" : "FAIL", r.security(), Labels.orEmpty(r.ticker()), r.feed(), r.count(),
         r.firstDate() == null ? "" : r.firstDate(), r.lastDate() == null ? "" : r.lastDate(),
         r.lastPrice() == null ? "" : style.price(r.lastPrice()),

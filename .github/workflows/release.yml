@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: Apache-2.0
+# Publishes a GitHub release when a v<version> tag is pushed: tests, then attaches pp-cli-<version>.zip (pp-cli.jar,
+# the pp / pp.cmd launchers, docs and skills). The jar is compiled against the latest PP release; PP itself is never
+# included.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download the latest PP
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(gh api repos/buchen/portfolio/releases/latest --jq .tag_name)
+          mkdir -p ~/pp
+          curl -fsSL "https://github.com/buchen/portfolio/releases/download/$v/PortfolioPerformance-$v-linux.gtk.x86_64.tar.gz" \
+            | tar -xz -C ~/pp
+          echo "PP_PLUGINS=$HOME/pp/portfolio/plugins" >> "$GITHUB_ENV"
+          echo "PP_VERSION=$v" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Build
+        run: ./gradlew build distZip -PppCliVersion="${GITHUB_REF_NAME#v}"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" build/distributions/pp-cli-*.zip \
+            --title "pp-cli ${GITHUB_REF_NAME#v}" --generate-notes \
+            --notes "Built against Portfolio Performance $PP_VERSION. See CHANGELOG.md."

@@ -1,27 +1,69 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # SPDX-License-Identifier: Apache-2.0
-# pp — inspect, change and verify Portfolio Performance XML files headlessly.
+# pp — inspect, change and verify Portfolio Performance XML files headlessly (Linux, macOS; pp.cmd on Windows).
 #
-# Runs build/libs/pp-cli.jar against the jars of the local Portfolio Performance installation
-# (PP_PLUGINS, default ~/.local/share/portfolio/plugins). Rebuilds with Gradle when the sources,
-# the build script or the PP installation changed. Symlink it onto your PATH: ln -s "$PWD/pp" ~/.local/bin/pp
-set -euo pipefail
+# Runs pp-cli.jar: the one next to this script in a release, else build/libs/pp-cli.jar of a source checkout, rebuilt
+# with Gradle when the sources changed. Java: $PP_JAVA, else the one bundled with Portfolio Performance, else
+# $JAVA_HOME, else java on the PATH (21 or newer). The jar finds PP itself ($PP_PLUGINS overrides).
+# Put it on your PATH: ln -s "$PWD/pp" ~/.local/bin/pp
+set -eu
 
-HERE="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
-PLUGINS="${PP_PLUGINS:-$HOME/.local/share/portfolio/plugins}"
-JAR="$HERE/build/libs/pp-cli.jar"
-CLASSPATH_FILE="$HERE/build/pp-cli.classpath"
+# This script's real folder, following symlinks (no readlink -f: older macOS lacks it).
+self=$0
+while [ -L "$self" ]; do
+  link=$(readlink "$self")
+  case $link in
+    /*) self=$link ;;
+    *) self=$(dirname "$self")/$link ;;
+  esac
+done
+here=$(cd "$(dirname "$self")" && pwd)
 
-stale() {
-  [ ! -f "$JAR" ] || [ ! -f "$CLASSPATH_FILE" ] && return 0
-  [ "$PLUGINS" -nt "$CLASSPATH_FILE" ] && return 0
-  [ -n "$(find "$HERE/src/main" "$HERE/build.gradle.kts" -newer "$JAR" -print -quit)" ]
-}
-
-if stale; then
-  (cd "$HERE" && ./gradlew --quiet --console=plain assemble) >&2 || { echo "pp: build failed" >&2; exit 1; }
+if [ -f "$here/pp-cli.jar" ]; then
+  jar=$here/pp-cli.jar
+else
+  jar=$here/build/libs/pp-cli.jar
+  if [ ! -f "$jar" ] \
+      || [ -n "$(find "$here/src/main" "$here/build.gradle.kts" -newer "$jar" -print 2>/dev/null | head -n 1)" ]; then
+    (cd "$here" && ./gradlew --quiet --console=plain assemble) >&2 || { echo "pp: build failed" >&2; exit 1; }
+  fi
 fi
 
-# PP logs harmless warnings (missing OSGi platform) on stderr: drop them.
-exec java -cp "$JAR:$(cat "$CLASSPATH_FILE")" ppcli.Main "$@" \
-  2> >(grep --line-buffered -v -E 'WARNING|Status INFO' >&2)
+# Java bundled in a PP plugins folder ($1), if any.
+bundled_java() {
+  for java in "$1"/name.abuchen.zulu.jre.*/jre/bin/java "$1"/name.abuchen.zulu.jre.*/jre/Contents/Home/bin/java; do
+    if [ -x "$java" ]; then
+      printf '%s\n' "$java"
+      return 0
+    fi
+  done
+  return 1
+}
+
+find_java() {
+  if [ -n "${PP_JAVA:-}" ]; then
+    printf '%s\n' "$PP_JAVA"
+    return 0
+  fi
+  if [ -n "${PP_PLUGINS:-}" ] && bundled_java "$PP_PLUGINS"; then
+    return 0
+  fi
+  for plugins in "$HOME/.local/share/portfolio/plugins" /opt/portfolio/plugins /opt/PortfolioPerformance/plugins \
+      /Applications/PortfolioPerformance.app/Contents/Eclipse/plugins \
+      "$HOME/Applications/PortfolioPerformance.app/Contents/Eclipse/plugins"; do
+    if bundled_java "$plugins"; then
+      return 0
+    fi
+  done
+  if [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/java" ]; then
+    printf '%s\n' "$JAVA_HOME/bin/java"
+    return 0
+  fi
+  command -v java
+}
+
+java=$(find_java) || {
+  echo "pp: no Java found: install Java 21 or newer, or set PP_JAVA to a java executable" >&2
+  exit 1
+}
+exec "$java" -jar "$jar" "$@"

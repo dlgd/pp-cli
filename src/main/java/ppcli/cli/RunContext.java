@@ -21,9 +21,9 @@ public record RunContext(PrintStream out, PrintStream err, Clock clock) {
     Objects.requireNonNull(clock, "clock");
   }
 
-  /** The process's standard streams and the system clock. */
+  /** The process's standard streams (see {@link Streams}) and the system clock. */
   public static RunContext system() {
-    return new RunContext(System.out, System.err, Clock.systemDefaultZone());
+    return new RunContext(Streams.stdout(), Streams.stderr(), Clock.systemDefaultZone());
   }
 
   /** Today's date according to {@link #clock()}. */

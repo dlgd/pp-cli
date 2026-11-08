@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 package ppcli;
 
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.URL;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -68,9 +71,17 @@ public final class Cli {
   static String version() {
     final var own = Optional.ofNullable(Cli.class.getPackage().getImplementationVersion()).orElse("dev");
     final var core = Optional.ofNullable(Client.class.getProtectionDomain().getCodeSource())
-        .map(source -> Path.of(source.getLocation().getPath()).getFileName().toString().replaceFirst("\\.jar$", ""))
+        .map(source -> Path.of(toUri(source.getLocation())).getFileName().toString().replaceFirst("\\.jar$", ""))
         .orElse("?");
     return "pp-cli " + own + " (PP core " + core + ")";
+  }
+
+  private static URI toUri(final URL url) {
+    try {
+      return url.toURI();
+    } catch (final URISyntaxException e) {
+      throw new IllegalStateException(e);
+    }
   }
 
   private void help(final String commandName) {
@@ -100,6 +111,6 @@ public final class Cli {
 
         <filter>: comma-separated, case-insensitive substrings of account / portfolio / security names.
         Exit codes: 0 ok, 1 usage error, 2 aborted (nothing written), 3 check found problems.
-        PP jars: $PP_PLUGINS (default ~/.local/share/portfolio/plugins). pp help <command> for details.""");
+        PP jars: $PP_PLUGINS, else found in the usual install folders. pp help <command> for details.""");
   }
 }

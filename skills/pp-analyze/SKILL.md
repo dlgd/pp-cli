@@ -22,7 +22,7 @@ This skill never changes the file.
 - Find the file: `RECENT_FILES` in `<PP workspace>/.metadata/.plugins/org.eclipse.core.runtime/.settings/name.abuchen.portfolio.ui.prefs`
   (workspace is often `~/.PortfolioPerformance/workspace`), or ask. Plain `.xml` only.
 - Tool: **`pp`** from the pp-cli repository that contains this skill (`../../pp`; see the repository README).
-  Needs a JDK ≥ 21 and PP's jars (`PP_PLUGINS`). `pp help [command]` for details. `<filter>` = comma-separated
+  Needs Java ≥ 21 and a PP installation (found automatically, else `PP_PLUGINS`); `pp.cmd` on Windows. `pp help [command]` for details. `<filter>` = comma-separated
   case-insensitive substrings of account / portfolio / security names.
   Reading the file while PP is open is fine; the figures reflect the last save.
 - Prefer `--json` and compute in a small script (Python with `-I`) rather than adding numbers by hand.

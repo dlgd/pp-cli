@@ -12,14 +12,18 @@ Thanks for helping! A few rules keep pp-cli safe for people's financial data.
 
 ## Building and testing
 
-Requirements: JDK 21 and a local Portfolio Performance installation (`PP_PLUGINS` if not in
-`~/.local/share/portfolio/plugins`).
+Requirements: JDK 21 or newer and a local Portfolio Performance installation (found in the usual install folders,
+else set `PP_PLUGINS`). On Windows use `gradlew.bat` and `pp.cmd`.
 
 ```sh
 ./gradlew build          # compile with -Xlint:all -Werror, run unit tests
 ./gradlew networkTest    # tests tagged "network" (Yahoo)
+./gradlew distZip       # the release archive, build/distributions/pp-cli-<version>.zip
 ./pp <command> ...       # run your working copy
 ```
+
+pp-cli runs on Linux, Windows and macOS (CI tests all three): use `Path`, never string paths with `/`; end output
+lines with `println` or `\n` (not `%n`); read and write files as UTF-8 explicitly.
 
 ## Code style
 

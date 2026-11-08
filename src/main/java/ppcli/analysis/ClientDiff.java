@@ -81,7 +81,7 @@ public final class ClientDiff {
       ownersAdded.forEach(o -> out.println("+ " + o));
       ownersRemoved.forEach(o -> out.println("- " + o));
       for (final var o : owners) {
-        out.printf("%-9s %s: %d -> %d  (+%d -%d ~%d)%n", o.kind(), o.name(), o.before(), o.after(),
+        out.printf("%-9s %s: %d -> %d  (+%d -%d ~%d)\n", o.kind(), o.name(), o.before(), o.after(),
             o.added().size(), o.removed().size(), o.modified().size());
         if (!brief) {
           o.added().forEach(t -> out.println("    + " + t));
