@@ -16,7 +16,8 @@ This skill never changes the file.
    price from a statement is booked by pp-reconcile (`pp prices --set` drafts the row).
 3. **Figures, not advice.** Compute, compare and lay out options with their numbers; the decision is the user's.
    State assumptions (target weights, prices used, what counts as "cash available") and never invent missing data.
-4. Portfolio data is personal: keep intermediate files (JSON dumps, scripts) in the scratchpad, don't publish them.
+4. Portfolio data is personal: keep intermediate files (JSON dumps, scripts) in a private scratch
+   directory outside any repository (your session's scratch/temp directory), don't publish or upload them.
 
 ## Setup (once)
 - Find the file: `RECENT_FILES` in `<PP workspace>/.metadata/.plugins/org.eclipse.core.runtime/.settings/name.abuchen.portfolio.ui.prefs`

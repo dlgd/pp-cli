@@ -30,9 +30,9 @@ $ pp report portfolio.xml "PEA,Broker cash" 2025-12-31
   re-applying a CSV is caught by a duplicate guard; edits and deletions need `--yes`; the real file is only replaced
   by `pp install`, which refuses while PP is running and keeps a dated backup.
 - **Readable by humans and machines**: aligned text by default, `--json` on every read command, meaningful exit codes.
-- **Agent-ready**: ships two Claude Code skills on top of `pp`: [`pp-reconcile`](skills/pp-reconcile/SKILL.md), a
-  complete reconciliation workflow, and [`pp-analyze`](skills/pp-analyze/SKILL.md), read-only figures for investment
-  decisions.
+- **Agent-ready**: ships two [Agent Skills](https://agentskills.io) on top of `pp`, usable from any coding agent:
+  [`pp-reconcile`](skills/pp-reconcile/SKILL.md), a complete reconciliation workflow, and
+  [`pp-analyze`](skills/pp-analyze/SKILL.md), read-only figures for investment decisions.
 
 ## Requirements
 
@@ -129,7 +129,8 @@ the safety rules and the PP API pitfalls this tool works around.
 
 ## Use with an AI agent
 
-Two [Claude Code skills](https://docs.claude.com/en/docs/claude-code/skills) teach the agent to use `pp`:
+Two skills teach an agent to use `pp`. They are plain Markdown in the open [Agent Skills](https://agentskills.io)
+format (`SKILL.md` with a `name` and `description`), so they are not tied to one harness:
 
 - [`skills/pp-reconcile`](skills/pp-reconcile/SKILL.md) reconciles statements (PDFs, screenshots) into a PP file:
   inventory the documents, compare at statement dates, write the changes CSV, apply to a copy, verify and, after your
@@ -137,12 +138,22 @@ Two [Claude Code skills](https://docs.claude.com/en/docs/claude-code/skills) tea
 - [`skills/pp-analyze`](skills/pp-analyze/SKILL.md) answers questions from the file without changing it: balances and
   net worth at any date, allocation, contributions and income, cash available, rebalancing amounts, stale prices.
 
-To enable them:
+To enable them, link both folders into the skills directory your agent reads (a symlink keeps them up to date with
+the repository; the skills find `pp` at `../../pp`, relative to their real location):
 
 ```sh
-ln -s "$PWD/skills/pp-reconcile" ~/.claude/skills/pp-reconcile
-ln -s "$PWD/skills/pp-analyze" ~/.claude/skills/pp-analyze
+dir=~/.agents/skills          # shared location: Codex, Gemini CLI, OpenCode and other Agent Skills clients
+# dir=~/.claude/skills        # Claude Code
+# dir=~/.copilot/skills       # GitHub Copilot CLI
+# dir=~/.cursor/skills        # Cursor
+mkdir -p "$dir"
+ln -s "$PWD/skills/pp-reconcile" "$dir/pp-reconcile"
+ln -s "$PWD/skills/pp-analyze" "$dir/pp-analyze"
 ```
+
+On Windows, use `mklink /J` junctions; if you copy the folders instead, put `pp` on the `PATH`. Check your agent's documentation for its skills directory if it is
+not listed. An agent without skill support can still follow them: tell it to read `skills/pp-reconcile/SKILL.md`
+(or `pp-analyze`) before starting, or paste the file into its instructions.
 
 Statements and portfolio files contain personal data: the skills keep intermediate files in a scratch directory and
 never publish them.

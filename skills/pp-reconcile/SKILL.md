@@ -9,14 +9,16 @@ Goal: make PP's share counts and cash balances equal the provider's statements, 
 and verified. Work read-only first, change a **copy**, verify, then (only after approval) replace the file.
 
 ## Hard rules
-1. **Never write the user's real `.xml` until they approve a verified copy.** Work in the scratchpad.
+1. **Never write the user's real `.xml` until they approve a verified copy.** Work in a private scratch
+   directory outside any repository (your session's scratch/temp directory), called *the scratch directory* below.
 2. **Replace the real file only with `pp install`**: it refuses while PP is running (PP would overwrite or corrupt
    the edit; ask the user to close it), backs up to `portfolio.<date>.pre-<topic>.xml` (the app's own
    `*.backup*.xml` are not enough), copies, reloads and prints the diff.
 3. **Do not parse/edit the XML by hand** (ElementTree/sed). It uses XStream nested references
    (`../../../securities/security[26]`); the first occurrence of a transaction sits in unpredictable places and
    cross-entries link cash and securities sides. Use `pp` (PP's own jars, headless, safe).
-4. Statements and the XML contain personal data: keep intermediate files in the scratchpad, don't publish them.
+4. Statements and the XML contain personal data: keep intermediate files in the scratch directory, don't publish
+   or upload them.
 5. Tell the user plainly what is verified and what is an assumption (e.g. a gap attributed by arithmetic only).
 
 ## Setup (once)
@@ -90,7 +92,7 @@ and verified. Work read-only first, change a **copy**, verify, then (only after 
   - Escape hatch only: a one-off Java class against PP's jars (see `reference.md`) for anything `pp apply` cannot express.
 
 ## Workflow
-1. **Inventory the documents.** `pdftotext -layout` each PDF into the scratchpad (outputs are big: write to files, grep/sed).
+1. **Inventory the documents.** `pdftotext -layout` each PDF into the scratch directory (outputs are big: write to files, grep/sed).
    Classify: annual position statements (positions, PRM/cost, operations list, fees, yields), per-operation confirmations,
    screenshots (read the image). Note contract/account numbers, the statement dates, and which years are covered.
 2. **Map statement lines to PP objects.** Run `Report` on the real file with a name filter. Identify the securities

@@ -5,7 +5,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `AGENTS.md`: project instructions for coding agents (Codex, Cursor, Copilot, Gemini CLI, Claude Code, ...).
+
 ### Changed
+- The skills are documented as harness-neutral [Agent Skills](https://agentskills.io): the README explains how to
+  enable them in several agents, and the skills say "scratch directory" instead of a harness-specific term.
 - Output lines end with `\n` on every platform; piped output is UTF-8 (a terminal keeps its own encoding).
 - `pp install` copies the new file next to the real one and moves it into place, so the real file is never
   half-written; on Windows, a file held open by a sync client or antivirus is retried for 5 seconds.
@@ -104,7 +109,7 @@ All notable changes to this project are documented here. The format follows
 - `pp backfill --source ft`: daily history from FT Markets by `<ISIN>:<currency>`, for funds whose Yahoo tickers
   only have the latest quote; prices have 2 decimals and the security's feed is left unchanged.
 - `--json` output on every read command.
-- Claude Code skills `skills/pp-reconcile` (reconcile statements into a file) and `skills/pp-analyze` (read-only
+- Agent skills `skills/pp-reconcile` (reconcile statements into a file) and `skills/pp-analyze` (read-only
   figures for investment decisions).
 - Gradle build, JUnit tests on a synthetic portfolio.
 - Apache License 2.0.
