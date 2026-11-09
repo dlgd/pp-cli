@@ -55,8 +55,8 @@ base because it cannot write and does not use PP's engine. Its `validate` idea l
 
 ## 3. Commands
 
-The command guide with examples is [usage.md](usage.md); `pp <command> --help` prints the arguments and options of a
-command. Conventions:
+The [guide](guide.md) explains the commands with examples; the [command reference](commands.md), generated from
+`pp <command> --help`, lists their arguments and options. Conventions:
 - The portfolio file is `-f, --file <file.xml>`, default the environment variable `PP_FILE`; only `pp promote` writes
   it. Commands that write produce a copy given with `-o, --output <out.xml>`, which must differ from the portfolio file.
 - Selecting accounts (statement, transactions, taxonomy, performance, net-deposits, payments, risk, ter, check):

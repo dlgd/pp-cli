@@ -33,7 +33,9 @@ All notable changes to this project are documented here. The format follows
   `withoutClassification`, and `date` in `pp check`.
 
 ### Added
-- [docs/usage.md](docs/usage.md): a guide to every command, with options and examples.
+- [docs/guide.md](docs/guide.md): getting started, conventions and a tour of the commands with example output;
+  [docs/commands.md](docs/commands.md): the reference of every command, generated from its help by
+  `./gradlew generateDocs` (a test fails when it is out of date); [docs/README.md](docs/README.md) indexes them.
 - `-h, --help` on every command (anywhere on the command line), `-V` for `--version`, grouped `pp help`, and
   examples in each command's help.
 - "Did you mean" suggestions for mistyped commands and options; short options `-f`, `-o`, `-n` (`--dry-run`), `-y`

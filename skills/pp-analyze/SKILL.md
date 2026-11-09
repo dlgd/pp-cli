@@ -25,7 +25,7 @@ This skill never changes the file.
 - Find the file: `RECENT_FILES` in `<PP workspace>/.metadata/.plugins/org.eclipse.core.runtime/.settings/name.abuchen.portfolio.ui.prefs`
   (workspace is often `~/.PortfolioPerformance/workspace`), or ask. Plain `.xml` only.
 - Tool: **`pp`** from the pp-cli repository that contains this skill (`../../pp`; see the repository README and the
-  command guide `docs/usage.md`). Needs Java ≥ 21 and a PP installation (found automatically, else `PP_PLUGINS`);
+  guide `docs/guide.md` and command reference `docs/commands.md`). Needs Java ≥ 21 and a PP installation (found automatically, else `PP_PLUGINS`);
   `pp.cmd` on Windows. `pp <command> --help` for details.
 - Point `pp` at the file once: `export PP_FILE=/path/to/portfolio.xml` (Windows: `set PP_FILE=...` or
   `$env:PP_FILE = "..."`). Every command then reads it; `-f <file.xml>` overrides it for one command. If your shell

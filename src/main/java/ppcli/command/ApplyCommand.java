@@ -54,10 +54,11 @@ public final class ApplyCommand implements Command {
         with its line number and nothing is written. Format of the CSV: docs/changes-csv.md.
 
         CSV columns (any order, missing ones empty): Type, Cash Account, Securities Account, Offset Account,
-          Filter, Date, Security Name, ISIN, Ticker Symbol, Shares, Value, Fees, Taxes, Note, Quote Feed, Target
-        Types: Account Portfolio SetAccount Buy Sell Deposit Removal Interest Fees Taxes FeeRefund TaxRefund
-          Dividend DeliveryIn DeliveryOut TransferCash TransferSecurity Filter SetFilter Quote DeleteQuote Split
-          Security SetSecurity SetClassification Edit Delete
+        Filter, Date, Security Name, ISIN, Ticker Symbol, Shares, Value, Fees, Taxes, Note, Quote Feed, Target.
+
+        Types: Account, Portfolio, SetAccount, Buy, Sell, Deposit, Removal, Interest, Fees, Taxes, FeeRefund,
+        TaxRefund, Dividend, DeliveryIn, DeliveryOut, TransferCash, TransferSecurity, Filter, SetFilter, Quote,
+        DeleteQuote, Split, Security, SetSecurity, SetClassification, Edit, Delete.
 
         Arguments:
           <changes.csv>          the changes to apply

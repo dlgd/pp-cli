@@ -78,9 +78,9 @@ public final class QuotesCommand implements Command {
                                  columns Security Name,ISIN,Ticker Symbol,Kind,Date,Quote with Kind = quote or
                                  latest); changes: the historical quotes as Quote rows, without the latest quote
           --set <date=quote;...>  Quote rows for the one matching security
-          --import <file.csv>    Quote rows from a CSV with columns Date and Quote (or Value), optionally
-                                 Security (ISIN, ticker symbol or exact name; rows without one are for the matching
-                                 security, which must then be unique); other columns are ignored
+          --import <file.csv>    Quote rows from a CSV with columns Date and Quote, optionally Security (ISIN,
+                                 ticker symbol or exact name; rows without one are for the matching security,
+                                 which must then be unique); other columns are ignored
           --test-feeds           fetch the historical and latest quotes of each matching security with an online
                                  quote feed and show what came back (OK or FAIL, count, last quote)
         """.stripTrailing();

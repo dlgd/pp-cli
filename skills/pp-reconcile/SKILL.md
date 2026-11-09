@@ -25,7 +25,7 @@ explained and verified. Work read-only first, change a **copy**, verify, then (o
 - Find the file: `RECENT_FILES` in `<PP workspace>/.metadata/.plugins/org.eclipse.core.runtime/.settings/name.abuchen.portfolio.ui.prefs`
   (workspace is often `~/.PortfolioPerformance/workspace`), or ask. Plain `.xml` only (`.portfolio` zip/encrypted is not handled).
 - Tool: **`pp`** from the pp-cli repository that contains this skill (`../../pp`; usually symlinked onto the PATH,
-  see the repository README; command guide in `docs/usage.md`, design in `docs/SPEC.md`, CSV reference in
+  see the repository README; guide in `docs/guide.md`, command reference in `docs/commands.md`, design in `docs/SPEC.md`, CSV reference in
   `docs/changes-csv.md`). Needs Java ≥ 21 (PP's bundled one on Windows/macOS; on Linux e.g.
   `sudo apt install openjdk-21-jre-headless`, ask the user to run it); finds PP's usual install folder itself
   (override with `PP_PLUGINS`, Java with `PP_JAVA`). On Windows the launcher is `pp.cmd`. `pp <command> --help` for

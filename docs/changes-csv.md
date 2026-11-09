@@ -10,7 +10,8 @@ pp diff new.xml                             # review what changed against the po
 pp promote new.xml --topic <slug>           # back up the portfolio file and replace it (PP closed)
 ```
 
-The commands and their options are described in the [command guide](usage.md); this page is the reference of the CSV.
+The commands are explained in the [guide](guide.md) and listed with their options in the
+[command reference](commands.md); this page is the reference of the CSV.
 
 ## Format
 

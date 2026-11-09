@@ -120,9 +120,19 @@ tasks.javadoc {
 }
 
 tasks.test {
+    // CommandReferenceTest compares this file with the help of the commands.
+    inputs.file("docs/commands.md").withPathSensitivity(PathSensitivity.RELATIVE)
     useJUnitPlatform {
         excludeTags("network")
     }
+}
+
+val generateDocs = tasks.register<JavaExec>("generateDocs") {
+    description = "Writes docs/commands.md from the help of each command (checked by CommandReferenceTest)."
+    group = "documentation"
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "ppcli.CommandReference"
+    args("docs/commands.md")
 }
 
 val networkTest = tasks.register<Test>("networkTest") {

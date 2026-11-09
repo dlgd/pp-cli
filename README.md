@@ -87,31 +87,32 @@ On Windows run `gradlew.bat assemble` once (and after changing the sources), the
 
 ## Usage
 
-The full guide, with every command, option and example, is [docs/usage.md](docs/usage.md). `pp help` lists the
-commands and `pp <command> --help` describes one.
+Start with the [guide](docs/guide.md): getting started, the conventions every command shares and a tour of the
+commands with example output. The [command reference](docs/commands.md) lists every argument and option; it is
+generated from the built-in help, so `pp help` and `pp <command> --help` show the same in the terminal.
 
 Give the portfolio file with `-f <file.xml>`, or once for the session with `export PP_FILE=<file.xml>`.
 
 | | Command | Shows or does |
 |---|---|---|
-| Inspect | [`statement`](docs/usage.md#pp-statement) | cash balances and positions at one or more dates (PP's Statement of Assets) |
-| | [`transactions`](docs/usage.md#pp-transactions) | transactions with their UUIDs |
-| | [`securities`](docs/usage.md#pp-securities) | ISIN, ticker symbol, quote feed, quote range, attributes such as the TER |
-| | [`filters`](docs/usage.md#pp-filters) | PP's filters (named sets of accounts) with their members |
-| | [`taxonomy`](docs/usage.md#pp-taxonomy) | value and weight per category of a taxonomy, e.g. Asset Allocation |
-| Analyze | [`performance`](docs/usage.md#pp-performance) | delta, TTWROR and IRR over a reporting period, per year, account or security |
-| | [`net-deposits`](docs/usage.md#pp-net-deposits) | the deposits and removals behind those figures |
-| | [`payments`](docs/usage.md#pp-payments) | dividends, interest, fees and taxes per period |
-| | [`risk`](docs/usage.md#pp-risk) | volatility, semideviation, maximum drawdown |
-| | [`ter`](docs/usage.md#pp-ter) | value-weighted TER and contract fees with their yearly cost |
-| Quotes | [`quotes`](docs/usage.md#pp-quotes) | historical and latest quotes; Quote rows from a statement; quote feed tests |
-| | [`backfill`](docs/usage.md#pp-backfill) | download the full quote history into a copy |
-| | [`search`](docs/usage.md#pp-search) | find Yahoo ticker symbols for an ISIN or a name |
-| Change | [`rebalance`](docs/usage.md#pp-rebalance) | the buys and sells that reach target shares in a securities account |
-| | [`apply`](docs/usage.md#pp-apply) | apply a changes CSV to a copy |
-| | [`diff`](docs/usage.md#pp-diff) | differences between two files, and a cross-entry check |
-| | [`promote`](docs/usage.md#pp-promote) | back up the portfolio file and replace it with the checked copy |
-| Verify | [`check`](docs/usage.md#pp-check) | consistency checks: negative balances, stale or implausible quotes, broken cross-entries |
+| Inspect | [`statement`](docs/commands.md#pp-statement) | cash balances and positions at one or more dates (PP's Statement of Assets) |
+| | [`transactions`](docs/commands.md#pp-transactions) | transactions with their UUIDs |
+| | [`securities`](docs/commands.md#pp-securities) | ISIN, ticker symbol, quote feed, quote range, attributes such as the TER |
+| | [`filters`](docs/commands.md#pp-filters) | PP's filters (named sets of accounts) with their members |
+| | [`taxonomy`](docs/commands.md#pp-taxonomy) | value and weight per category of a taxonomy, e.g. Asset Allocation |
+| Analyze | [`performance`](docs/commands.md#pp-performance) | delta, TTWROR and IRR over a reporting period, per year, account or security |
+| | [`net-deposits`](docs/commands.md#pp-net-deposits) | the deposits and removals behind those figures |
+| | [`payments`](docs/commands.md#pp-payments) | dividends, interest, fees and taxes per period |
+| | [`risk`](docs/commands.md#pp-risk) | volatility, semideviation, maximum drawdown |
+| | [`ter`](docs/commands.md#pp-ter) | value-weighted TER and contract fees with their yearly cost |
+| Quotes | [`quotes`](docs/commands.md#pp-quotes) | historical and latest quotes; Quote rows from a statement; quote feed tests |
+| | [`backfill`](docs/commands.md#pp-backfill) | download the full quote history into a copy |
+| | [`search`](docs/commands.md#pp-search) | find Yahoo ticker symbols for an ISIN or a name |
+| Change | [`rebalance`](docs/commands.md#pp-rebalance) | the buys and sells that reach target shares in a securities account |
+| | [`apply`](docs/commands.md#pp-apply) | apply a changes CSV to a copy |
+| | [`diff`](docs/commands.md#pp-diff) | differences between two files, and a cross-entry check |
+| | [`promote`](docs/commands.md#pp-promote) | back up the portfolio file and replace it with the checked copy |
+| Verify | [`check`](docs/commands.md#pp-check) | consistency checks: negative balances, stale or implausible quotes, broken cross-entries |
 
 Most commands look at all accounts; `--accounts <text,...>` narrows them to the accounts whose name contains one of
 the texts, `--filter <name>` to the accounts of a PP filter. Exit codes: `0` ok, `1` usage error, `2` aborted
@@ -132,8 +133,9 @@ pp promote new.xml --topic savings-2025                # with Portfolio Performa
 pp check --accounts savings --feeds
 ```
 
-See [docs/usage.md](docs/usage.md) for the commands, [docs/changes-csv.md](docs/changes-csv.md) for the CSV reference
-and [docs/SPEC.md](docs/SPEC.md) for the design, the safety rules and the PP API pitfalls this tool works around.
+All documentation is indexed in [docs/](docs/README.md): the [guide](docs/guide.md), the
+[command reference](docs/commands.md), the [changes CSV reference](docs/changes-csv.md) and the
+[design notes](docs/SPEC.md) (safety rules and the PP API pitfalls this tool works around).
 
 ## Use with an AI agent
 

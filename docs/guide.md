@@ -1,24 +1,25 @@
-# Using pp
+# pp guide
 
-This guide explains every `pp` command: what it shows or changes, its arguments and options, and examples.
-`pp <command> --help` prints the same reference in the terminal. The changes CSV that `pp apply` reads has its own
-reference: [changes-csv.md](changes-csv.md).
+How to use `pp`: getting started, the words and conventions every command shares, then a tour of the commands with
+example output. For the exact arguments and options of each command, see the [command reference](commands.md), which
+is generated from `pp <command> --help`. The changes CSV that `pp apply` reads has its own reference:
+[changes-csv.md](changes-csv.md).
 
 All examples use a made-up portfolio: two deposit accounts (`Cash A`, `Cash B`), two securities accounts (`Depot`,
 `Depot 2`), two securities (`Alpha Fund`, `Beta`) and one filter (`Broker` = `Cash A` + `Depot`).
 
 - [Getting started](#getting-started)
+- [A typical session](#a-typical-session): reconciling an account with a statement
 - [Conventions](#conventions): words, selecting accounts, matching securities, dates and periods, output formats,
   exit codes
-- Commands
-  - Inspect: [statement](#pp-statement), [transactions](#pp-transactions), [securities](#pp-securities),
+- A tour of the commands
+  - [Inspect](#inspect): [statement](#pp-statement), [transactions](#pp-transactions), [securities](#pp-securities),
     [filters](#pp-filters), [taxonomy](#pp-taxonomy)
-  - Analyze: [performance](#pp-performance), [net-deposits](#pp-net-deposits), [payments](#pp-payments),
-    [risk](#pp-risk), [ter](#pp-ter)
-  - Quotes: [quotes](#pp-quotes), [backfill](#pp-backfill), [search](#pp-search)
-  - Change: [rebalance](#pp-rebalance), [apply](#pp-apply), [diff](#pp-diff), [promote](#pp-promote)
-  - Verify: [check](#pp-check)
-- [A typical session](#a-typical-session)
+  - [Analyze](#analyze): [performance](#pp-performance), [net-deposits](#pp-net-deposits),
+    [payments](#pp-payments), [risk](#pp-risk), [ter](#pp-ter)
+  - [Quotes](#quotes): [quotes](#pp-quotes), [backfill](#pp-backfill), [search](#pp-search)
+  - [Change](#change): [rebalance](#pp-rebalance), [apply](#pp-apply), [diff](#pp-diff), [promote](#pp-promote)
+  - [Verify](#verify): [check](#pp-check)
 
 ## Getting started
 
@@ -44,6 +45,24 @@ pp --version             # versions of pp and of the Portfolio Performance it ru
 
 `pp` never writes the portfolio file, except through [`pp promote`](#pp-promote). Commands that change something
 write a copy (`-o <out.xml>`) that you review with [`pp diff`](#pp-diff) before promoting it.
+
+## A typical session
+
+Reconciling an account with a statement, from reading to promoting the corrected file:
+
+```sh
+export PP_FILE=~/finance/portfolio.xml
+
+pp statement 2025-12-31 --accounts savings             # compare with the statement
+pp transactions --accounts savings --from 2025-01-01   # what is booked, with UUIDs
+$EDITOR changes.csv                                    # declare the missing or wrong bookings
+pp apply changes.csv -o new.xml --dry-run
+pp apply changes.csv -o new.xml
+pp diff new.xml                                        # only the intended accounts changed?
+pp statement 2025-12-31 --accounts savings -f new.xml  # now equal to the statement?
+pp promote new.xml --topic savings-2025                # with Portfolio Performance closed
+pp check --accounts savings --feeds
+```
 
 ## Conventions
 
@@ -147,18 +166,6 @@ Cash balances and positions at one or more dates, as the app's *Statement of Ass
 deposit account, the positions of each selected securities account (shares, quote and its date, value) and the total,
 in the base currency.
 
-```
-pp statement [<date>...] [--accounts <text> | --filter <name>] [--totals | --liquidity <filter;filter>]
-             [--per year|quarter|month --from <date> [--to <date>]] [--format table|json] [--precise]
-```
-
-| Argument or option | Meaning |
-|---|---|
-| `<date>...` | the dates (default today) |
-| `--per year\|quarter\|month` | a series instead of listed dates: `--from`, then the end of each calendar period up to `--to` (default today), which is included |
-| `--totals` | one line per date (cash, securities, total) instead of the accounts and positions |
-| `--liquidity <filter;filter>` | per date, the selection split by these PP filters (e.g. one for freely usable money and one for locked money): cash, securities, total and share of each, then the selected accounts in none of them. An account in several filters counts in each (warned) |
-
 ```console
 $ pp statement 2025-01-31
 == 2025-01-31
@@ -181,17 +188,14 @@ $ pp statement --per month --from 2024-12-31 --to 2025-02-28 --totals
 The date next to each quote shows how fresh it is: an old date usually means a quote feed stopped (see
 [`pp check`](#pp-check)).
 
+All arguments and options: [`pp statement` in the command reference](commands.md#pp-statement).
+
 ### pp transactions
 
 The transactions of the selected accounts, sorted by date: date, account, type, security, shares, amount, currency,
 the account on the other side of a cross-entry (`x:Cash A`), UUID and note. The UUID is what `Edit` and `Delete` rows
 of a changes CSV refer to. A buy, sell or transfer has one transaction per side, each with its own UUID; each account
 lists its own side.
-
-```
-pp transactions [--accounts <text> | --filter <name>] [--from <date>] [--to <date>] [--securities <text>]
-                [--format table|json] [--precise]
-```
 
 ```console
 $ pp transactions --accounts depot --to 2025-01-05
@@ -201,19 +205,12 @@ date        account  type  security     shares  amount  cur  cross     uuid     
 2 transactions
 ```
 
+All arguments and options: [`pp transactions` in the command reference](commands.md#pp-transactions).
+
 ### pp securities
 
 The securities with ISIN, ticker symbol, WKN, quote feed, number of historical quotes, first and last quote date,
 last quote, latest quote and whether they are retired.
-
-```
-pp securities [<securities>] [--held] [--attributes] [--format table|json] [--precise]
-```
-
-| Option | Meaning |
-|---|---|
-| `--held` | only the securities held today (in any securities account), with their shares |
-| `--attributes` | add the security attributes (TER, fees, vendor, user-defined ones; logos left out), keyed by id for PP's built-in ones (`ter`, `managementFee`, `acquisitionFee`, `aum`, `vendor`) and by name for user-defined ones. These keys are those of `SetSecurity` rows. In JSON, percentages are fractions |
 
 ```console
 $ pp securities
@@ -223,15 +220,13 @@ Beta        XX0000000002  BETA    B1                1  2025-01-02  2025-01-02   
 ...
 ```
 
+All arguments and options: [`pp securities` in the command reference](commands.md#pp-securities).
+
 ### pp filters
 
 PP's filters (the *Filter* menu of the app) in menu order, each with its members in stored order: `DEPOSIT ACCOUNT`
 or `SECURITIES ACCOUNT`, name, and weight when it is not 100%. A member whose account no longer exists shows as
 `MISSING` with its UUID (PP ignores it). The names printed are those `--filter` and `--liquidity` take.
-
-```
-pp filters [--format table|json]
-```
 
 ```console
 $ pp filters
@@ -242,6 +237,8 @@ Broker  (2 members)
 
 Filters are created and changed with `Filter` and `SetFilter` rows of a changes CSV.
 
+All arguments and options: [`pp filters` in the command reference](commands.md#pp-filters).
+
 ### pp taxonomy
 
 Value and weight per top-level category of a PP taxonomy (e.g. *Asset Allocation*) at a date, computed like the
@@ -249,23 +246,13 @@ app's taxonomy charts: deposit accounts count under the category they are assign
 a line's value. The value assigned to no category shows as `(without classification)`, with a warning. Each
 category lists its lines with the date of the quote used.
 
-```
-pp taxonomy <taxonomy> [--accounts <text> | --filter <name>] [--date <date>] [--without-classification]
-            [--format table|json|changes]
-```
-
-| Argument or option | Meaning |
-|---|---|
-| `<taxonomy>` | the taxonomy's exact name (ignoring case) or id. Among taxonomies sharing a name, only those with assignments count |
-| `--date <date>` | valuation date (default today) |
-| `--without-classification` | only the lines not (fully) assigned to a category, largest first, with their total |
-| `--format changes` | with `--without-classification`: those lines as `SetClassification` rows, the category left empty for you to fill in (a partly assigned line gets the missing weight) |
-
 ```sh
 pp taxonomy "Asset Allocation"
 pp taxonomy "Asset Allocation" --without-classification --format changes > classify.csv
 # fill in the categories, then: pp apply classify.csv -o new.xml
 ```
+
+All arguments and options: [`pp taxonomy` in the command reference](commands.md#pp-taxonomy).
 
 ## Analyze
 
@@ -274,17 +261,6 @@ pp taxonomy "Asset Allocation" --without-classification --format changes > class
 The performance of the selection over a reporting period, with PP's engine and definitions (the app's *Performance*
 view with the same filter): value at the start and the end, net deposits, earnings, fees, taxes, delta, TTWROR (and
 TTWROR p.a. for periods of a year or more) and IRR (annualized).
-
-```
-pp performance [--accounts <text> | --filter <name>] [--from <date>] [--to <date>]
-               [--per year|quarter|month|account|security] [--format table|json] [--precise]
-```
-
-| Option | Meaning |
-|---|---|
-| `--per year\|quarter\|month` | one row per calendar period, then the total |
-| `--per account` | one row per selected account on its own (a securities account's buys and sells are then its deposits and removals), then the whole selection |
-| `--per security` | one row per security traded in a selected securities account, as PP's *Security Performance* (buys and sells are its deposits, dividends its earnings), then the whole selection |
 
 ```console
 $ pp performance --filter Broker --from 2024-12-31 --to 2025-01-31
@@ -296,6 +272,8 @@ $ pp performance --filter Broker --from 2024-12-31 --to 2025-01-31
 Warnings from PP (e.g. missing quotes) go to stderr, as does a warning when [`pp net-deposits`](#pp-net-deposits)
 for the same selection and period does not add up to PP's net deposits.
 
+All arguments and options: [`pp performance` in the command reference](commands.md#pp-performance).
+
 ### pp net-deposits
 
 What crosses the boundary of the selection over a reporting period: PP's *Net Deposits*, on which its performance
@@ -303,13 +281,6 @@ figures are computed. Deposits and removals, inbound and outbound deliveries, an
 other side is outside the selection. Moves between two selected accounts are internal and not listed. Amounts are in
 the base currency, positive when entering the selection, negative when leaving it, with the UUID and the other side.
 Earnings, fees and taxes are not deposits: see [`pp payments`](#pp-payments).
-
-```
-pp net-deposits [--accounts <text> | --filter <name>] [--from <date>] [--to <date>] [--per year|quarter|month]
-                [--format table|json] [--precise]
-```
-
-`--per` prints totals per calendar period instead of the list.
 
 ```console
 $ pp net-deposits --filter Broker --from 2024-12-31 --to 2025-01-31
@@ -323,6 +294,8 @@ $ pp net-deposits --filter Broker --from 2024-12-31 --to 2025-01-31
   total   1030.01   -110.00  920.01      4
 ```
 
+All arguments and options: [`pp net-deposits` in the command reference](commands.md#pp-net-deposits).
+
 ### pp payments
 
 Earnings, fees and taxes of the selection per period, as the app's *Payments* view: the earnings of
@@ -331,13 +304,6 @@ Earnings are gross: the taxes and fees withheld on a dividend count as taxes and
 buys and sells. Earnings of securities not held in a selected securities account count as deposits, not earnings:
 select the securities account together with its deposit account.
 
-```
-pp payments [--accounts <text> | --filter <name>] [--from <date>] [--to <date>] [--per year|quarter|month]
-            [--per-security] [--format table|json]
-```
-
-`--per-security` adds earnings, fees and taxes per security over the whole period.
-
 ```console
 $ pp payments --from 2024-12-31 --to 2025-01-31
 == payments  (EUR, earnings gross of the taxes and fees withheld)
@@ -345,18 +311,17 @@ $ pp payments --from 2024-12-31 --to 2025-01-31
   2024-12-31..2025-01-31      14.34      1.11     15.45  5.50   3.00  6.95
 ```
 
+All arguments and options: [`pp payments` in the command reference](commands.md#pp-payments).
+
 ### pp risk
 
 PP's *risk indicators* of the selection, on the TTWROR series of `pp performance`: volatility and semideviation of the
 daily log returns (trading days while invested), as PP shows them and scaled to a year (x sqrt(365.25 / days of the
 period)); the maximum drawdown with its peak and trough dates, the maximum drawdown duration and the longest recovery.
 
-```
-pp risk [--accounts <text> | --filter <name>] [--from <date>] [--to <date>] [--per year|quarter|month]
-        [--format table|json]
-```
-
 Run [`pp check`](#pp-check) first: junk or stale quotes make volatility and drawdowns meaningless.
+
+All arguments and options: [`pp risk` in the command reference](commands.md#pp-risk).
 
 ### pp ter
 
@@ -367,21 +332,12 @@ fees (a yearly rate on an account's value, e.g. the management fee of a life ins
 file and added: the contract rate, its yearly cost and the total. Selected deposit accounts are included only when
 they have a contract fee.
 
-```
-pp ter [--accounts <text> | --filter <name>] [--date <date>] [--contract-fees <name=0.6%;...>]
-       [--format table|json|changes]
-```
-
-| Option | Meaning |
-|---|---|
-| `--date <date>` | valuation date (default today) |
-| `--contract-fees <name=0.6%;name=0.5%>` | yearly contract fees per deposit or securities account (exact names), replacing the rates stored in the file for these accounts; `0%` drops one. Store rates with `SetAccount` rows |
-| `--format changes` | the held securities without a TER as `SetSecurity` rows with `ter=?%`, to replace by the figure of the fund's key information document (`pp apply` aborts on a `?` left in place) |
-
 ```sh
 pp ter --contract-fees "Life insurance units=0.6%"
 pp ter --format changes > ter.csv
 ```
+
+All arguments and options: [`pp ter` in the command reference](commands.md#pp-ter).
 
 ## Quotes
 
@@ -389,23 +345,6 @@ pp ter --format changes > ter.csv
 
 The historical quotes (date, quote) and the latest quote of the matching securities. The same command prepares
 `Quote` rows from a statement and tests the quote feeds.
-
-```
-pp quotes [<securities>] [--held] [--from <date>] [--to <date>] [--invalid] [--format table|json|csv|changes]
-pp quotes [<securities>] --set <date=quote;...> | --import <file.csv>
-pp quotes [<securities>] [--held] --test-feeds [--format table|json]
-```
-
-| Option | Meaning |
-|---|---|
-| `--held` | only the securities held today |
-| `--from`, `--to` | only the historical quotes in this range (the latest quote is always shown) |
-| `--invalid` | only the quotes dated before 1900 or after today (what `pp check` reports as `quote-date`). With `--format changes`: `DeleteQuote` rows removing them, to apply with `--yes` |
-| `--format csv` | `Security Name,ISIN,Ticker Symbol,Kind,Date,Quote` with exact quotes; `Kind` is `quote` or `latest` |
-| `--format changes` | the historical quotes as `Quote` rows (the latest quote is left out) |
-| `--set <date=quote;...>` | `Quote` rows for the one matching security, e.g. a manual quote of a fund from a statement. The quote stored before each date is shown on stderr |
-| `--import <file.csv>` | `Quote` rows from a CSV with columns `Date` and `Quote`, optionally `Security` (ISIN, ticker symbol or exact name; rows without one are for the matching security, which must then be unique). Other columns are ignored |
-| `--test-feeds` | fetch the history and the latest quote of each matching security with its online quote feed, and show what came back: `OK` or `FAIL`, count, first and last date, last quote |
 
 `--set` and `--import` print the rows; nothing is written to the file until you `pp apply` them.
 
@@ -421,25 +360,14 @@ $ pp quotes --invalid --format changes > delete-quotes.csv
 $ pp quotes --held --test-feeds
 ```
 
+All arguments and options: [`pp quotes` in the command reference](commands.md#pp-quotes).
+
 ### pp backfill
 
 Downloads the full quote history of the matching securities from their quote feed and adds the missing dates to a
 copy (`-o`). With Yahoo it gets every daily close Yahoo has (weekly when there is no daily data); other feeds are asked
 for their full history. Before changing anything, it compares stored and downloaded quotes on the dates both have and
 aborts when more than 1% of them differ by more than 0.01% (wrong ticker symbol or unit).
-
-```
-pp backfill [<securities>] -o <out.xml> [--source feed|ft] [--from <date>] [--to <date>] [--overwrite] [-n]
-```
-
-| Argument or option | Meaning |
-|---|---|
-| `<securities>` | the securities to fill (default: every security with an online quote feed); each match needs an online quote feed, unless `--source ft` |
-| `-o, --output <out.xml>` | the copy to write |
-| `--source ft` | download from FT Markets by `<ISIN>:<currency>` instead (funds whose Yahoo ticker symbol only has the latest quote): daily closes since inception, with 2 decimals. The security's quote feed is left unchanged. Needs the `<securities>` argument |
-| `--from`, `--to` | only add the downloaded quotes in this range |
-| `--overwrite` | also replace stored quotes that differ from the downloaded ones (default: keep them) |
-| `-n, --dry-run` | download and report, write nothing |
 
 When a security gets at most one quote for a period longer than a week (a Yahoo ticker symbol with only the latest
 quote, see `pp search --check`), the command still writes what it got but warns and ends with exit code 3.
@@ -449,14 +377,12 @@ pp backfill IE00B4L5Y983 -o new.xml --dry-run
 pp backfill "World Fund" -o new.xml --source ft --from 2020-01-01
 ```
 
+All arguments and options: [`pp backfill` in the command reference](commands.md#pp-backfill).
+
 ### pp search
 
 Searches Yahoo for ticker symbols, as the app does when you add a security: one table per query with ticker symbol,
 name, exchange, type and currency. It does not need the portfolio file.
-
-```
-pp search <ISIN|name>... [--check] [--format table|json]
-```
 
 `--check` also fetches each ticker symbol's daily history through PP's Yahoo quote feed and shows its size and last
 closes. Ticker symbols with a history come first; one returning at most one quote is marked `latest-only` (PP and
@@ -465,6 +391,8 @@ closes. Ticker symbols with a history come first; one returning at most one quot
 ```sh
 pp search IE00B4L5Y983 --check
 ```
+
+All arguments and options: [`pp search` in the command reference](commands.md#pp-search).
 
 ## Change
 
@@ -480,39 +408,18 @@ The buys and sells that bring a securities account to target numbers of shares, 
 the net cash they move on the reference account. Unlike the app's *Rebalancing* view (target weights of a taxonomy),
 the targets are numbers of shares, as an insurer's or employer's statement gives them after a switch.
 
-```
-pp rebalance <securities account> <targets.csv> [--date <date>] [--format table|json|changes] [--precise]
-```
-
-| Argument or option | Meaning |
-|---|---|
-| `<securities account>` | exact name of the securities account |
-| `<targets.csv>` | columns `Security` (ISIN, ticker symbol or exact name) and `Shares` (target shares; `0` sells everything). Securities without a target are left as they are |
-| `--date <date>` | date of the holdings and quotes (default today). A security without a quote on that date is valued at its last quote before it, with a warning |
-| `--format changes` | the trades as a changes CSV, plus a balancing `Fees` (net cash positive) or `FeeRefund` (negative) row on the reference account so the cash does not move, as for an insurer's internal switch. Delete that row if the cash really moved |
-
 ```sh
 pp rebalance "Life insurance units" targets.csv --date 2025-09-30
 pp rebalance "Life insurance units" targets.csv --date 2025-09-30 --format changes > switch.csv
 ```
+
+All arguments and options: [`pp rebalance` in the command reference](commands.md#pp-rebalance).
 
 ### pp apply
 
 Applies a changes CSV to a copy of the portfolio file. The run is atomic: the first invalid row aborts with its line
 number and nothing is written. After writing, the copy is reloaded and its cross-entries are checked. The CSV format,
 its row types and its safety guards are described in [changes-csv.md](changes-csv.md).
-
-```
-pp apply <changes.csv> -o <out.xml> [-n] [-y] [--allow-duplicates] [--currency <code>]
-```
-
-| Option | Meaning |
-|---|---|
-| `-o, --output <out.xml>` | the copy to write (must differ from the portfolio file) |
-| `-n, --dry-run` | validate and show the resulting balances of the touched accounts, write nothing |
-| `-y, --yes` | confirm `Edit`, `Delete`, `Split` and `DeleteQuote` rows. Without it, a CSV containing them only runs as a dry run |
-| `--allow-duplicates` | skip the guard against transactions identical to existing ones, and the guard against booking a split twice |
-| `--currency <code>` | currency of new securities that have none in the `Note` column (default: the base currency) |
 
 ```console
 $ cat changes.csv
@@ -533,15 +440,13 @@ $ pp apply changes.csv -o new.xml
 applied 1 rows -> new.xml
 ```
 
+All arguments and options: [`pp apply` in the command reference](commands.md#pp-apply).
+
 ### pp diff
 
 The differences between two files by UUID: transactions, filters, securities, quotes, attributes and taxonomies,
 marked `+` added, `-` removed, `~` changed. Then it checks that every buy, sell and transfer of the newer file still
 has its cross-entry.
-
-```
-pp diff [<before.xml>] <after.xml> [--brief] [--format table|json]
-```
 
 With one file, the older one is the portfolio file. `--brief` prints counts per account and security instead of
 every line.
@@ -553,6 +458,8 @@ securities 5 -> 5
 cross-entry mismatches in after-file: 0
 ```
 
+All arguments and options: [`pp diff` in the command reference](commands.md#pp-diff).
+
 ### pp promote
 
 Replaces the portfolio file with a checked copy: the only command that writes the portfolio file itself. It refuses
@@ -560,15 +467,13 @@ while Portfolio Performance is running, checks that the new file loads, copies t
 `<name>.<yyyy-mm-dd>.pre-<topic>.xml` next to it (`-2`, `-3`... when that exists), replaces it in one step and prints
 the brief diff.
 
-```
-pp promote <new.xml> --topic <slug>
-```
-
 `--topic` says what the change is about, for the name of the backup: lower case letters, digits and `-`.
 
 ```sh
 pp promote new.xml --topic broker-2025-10
 ```
+
+All arguments and options: [`pp promote` in the command reference](commands.md#pp-promote).
 
 ## Verify
 
@@ -585,20 +490,6 @@ Consistency checks of the selected accounts. Exit code 3 when something is found
   split with the issuer before applying it);
 - buys, sells and transfers whose cross-entry is broken.
 
-```
-pp check [--accounts <text> | --filter <name>] [--date <date>] [--stale-days <n>] [--max-jump <factor>]
-         [--max-gap-days <n>] [--negative-tolerance <amount>] [--feeds] [--format table|json]
-```
-
-| Option | Meaning |
-|---|---|
-| `--date <date>` | check as of this date (default today) |
-| `--stale-days <n>` | a held security's latest quote may be at most n days old (default 10) |
-| `--max-jump <factor>` | flag consecutive quotes differing by more than this factor, up or down (default 5) |
-| `--max-gap-days <n>` | flag consecutive quotes more than n days apart while held (default 30) |
-| `--negative-tolerance <amount>` | report a deposit account only when its balance fell below -amount (default 0; e.g. `2` hides rounding blips of a few cents) |
-| `--feeds` | also fetch the quotes of held securities with PP's quote feeds and report failing ones |
-
 ```console
 $ pp check --date 2025-01-12
 no-live-quote  Beta        feed none
@@ -606,20 +497,4 @@ no-live-quote  Alpha Fund  feed MANUAL
 2 findings (as of 2025-01-12)
 ```
 
-## A typical session
-
-Reconciling an account with a statement:
-
-```sh
-export PP_FILE=~/finance/portfolio.xml
-
-pp statement 2025-12-31 --accounts savings             # compare with the statement
-pp transactions --accounts savings --from 2025-01-01   # what is booked, with UUIDs
-$EDITOR changes.csv                                    # declare the missing or wrong bookings
-pp apply changes.csv -o new.xml --dry-run
-pp apply changes.csv -o new.xml
-pp diff new.xml                                        # only the intended accounts changed?
-pp statement 2025-12-31 --accounts savings -f new.xml  # now equal to the statement?
-pp promote new.xml --topic savings-2025                # with Portfolio Performance closed
-pp check --accounts savings --feeds
-```
+All arguments and options: [`pp check` in the command reference](commands.md#pp-check).

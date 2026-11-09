@@ -22,8 +22,10 @@ import ppcli.command.Command;
 
 /** Dispatches {@code pp <command> ...} to a {@link Command}, prints help and maps failures to exit codes. */
 public final class Cli {
-  /** Where the full usage guide is published. */
-  public static final String USAGE_GUIDE = "https://github.com/dlgd/pp-cli/blob/main/docs/usage.md";
+  /** Where the guide is published. */
+  public static final String GUIDE = "https://github.com/dlgd/pp-cli/blob/main/docs/guide.md";
+  /** Where the command reference is published. */
+  public static final String REFERENCE = "https://github.com/dlgd/pp-cli/blob/main/" + CommandReference.PATH;
 
   private static final Set<String> HELP = Set.of("-h", "--help");
 
@@ -185,6 +187,7 @@ public final class Cli {
 
         Exit codes: 0 ok, 1 usage error, 2 aborted (nothing written), 3 problems found (check, backfill).
         Portfolio Performance is found in its usual install folder, else set PP_PLUGINS to its plugins folder.""");
-    out.println("Guide: " + USAGE_GUIDE);
+    out.println("Guide: " + GUIDE);
+    out.println("Command reference: " + REFERENCE);
   }
 }
