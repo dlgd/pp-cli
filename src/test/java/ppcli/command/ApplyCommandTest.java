@@ -125,18 +125,14 @@ class ApplyCommandTest {
   }
 
   @Test
-  void readsTheLayoutOfVersion01WithAWarning() throws IOException {
+  void rejectsRowTypesOfOtherNames() throws IOException {
     final var run = CliRunner.run("apply", csv("""
-        Type,Owner,Cash,Date,Security,ISIN,Ticker,Shares,Value,Fees,Taxes,Note,Feed,Target
-        Deposit,Cash A,,2025-01-02,,,,,100,,,,,
-        Buy,Depot,Cash A,2025-01-03,,XX0000000001,,1,50,,,,,
-        Price,,,2025-01-03,,XX0000000001,,,50,,,,,
+        Type,Date,ISIN,Value
+        Price,2025-01-03,XX0000000001,50
         """), "-f", base, "-o", out);
-    assertEquals(ExitCode.OK, run.exitCode(), run.err());
-    assertTrue(run.err().contains("warning: the columns Owner, Cash, Security, Ticker and Feed are deprecated"),
-        run.err());
-    assertTrue(run.err().contains("warning: row type Price is deprecated: use Quote"), run.err());
-    assertTrue(Files.exists(out));
+    assertEquals(ExitCode.ABORT, run.exitCode());
+    assertTrue(run.err().contains("unknown Type 'Price'"), run.err());
+    assertFalse(Files.exists(out));
   }
 
   @Test

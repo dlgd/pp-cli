@@ -59,9 +59,8 @@ public final class QuoteImport {
   }
 
   /**
-   * Reads a CSV with a header: columns {@code Date} and {@code Quote} (or {@code Price} or {@code Value}), optionally
-   * {@code Security}
-   * (ISIN, ticker or exact name). Rows without a Security column value are for {@code fallback}; without one, every
+   * Reads a CSV with a header: columns {@code Date} and {@code Quote}, optionally {@code Security} (ISIN, ticker or
+   * exact name). Rows without a Security column value are for {@code fallback}; without one, every
    * row must name its security. Other columns are ignored, so an exported statement can be read as is.
    */
   public static List<Row> read(final Path csv, final Client client, final Security fallback) {
@@ -79,8 +78,7 @@ public final class QuoteImport {
       final var columns = new HashMap<String, String>();
       parser.getHeaderNames().forEach(h -> columns.put(h.replace("﻿", "").strip().toLowerCase(Locale.ROOT), h));
       final var date = column(columns, file, "date");
-      final var quote = columns.containsKey("quote") ? columns.get("quote")
-          : columns.containsKey("price") ? columns.get("price") : column(columns, file, "value");
+      final var quote = column(columns, file, "quote");
       final var security = columns.get("security");
       for (final var record : parser) {
         final var where = file + " line " + parser.getCurrentLineNumber() + ": ";
@@ -150,9 +148,9 @@ public final class QuoteImport {
     if (security.getIsin() != null && !security.getIsin().isBlank()) {
       row.put(ChangeCsv.ISIN, security.getIsin().strip());
     } else if (security.getTickerSymbol() != null && !security.getTickerSymbol().isBlank()) {
-      row.put(ChangeCsv.TICKER, security.getTickerSymbol().strip());
+      row.put(ChangeCsv.TICKER_SYMBOL, security.getTickerSymbol().strip());
     } else {
-      row.put(ChangeCsv.SECURITY, Labels.security(security));
+      row.put(ChangeCsv.SECURITY_NAME, Labels.security(security));
     }
     return row;
   }

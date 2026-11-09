@@ -71,10 +71,8 @@ public final class Common {
    * @throws CliException (usage) when neither is given
    */
   public static Path file(final Args args, final RunContext context) {
-    final var hint = args.positionalsFrom(0).stream().anyMatch(p -> p.endsWith(".xml"))
-        ? " (the portfolio file is no longer an argument)" : "";
     return args.option(FILE).or(() -> context.env(FILE_ENV)).map(Path::of)
-        .orElseThrow(() -> CliException.usage("no portfolio file: give -f <file.xml> or set " + FILE_ENV + hint));
+        .orElseThrow(() -> CliException.usage("no portfolio file: give -f <file.xml> or set " + FILE_ENV));
   }
 
   /** Loads the portfolio file (see {@link #file}). */

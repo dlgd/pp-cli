@@ -94,9 +94,9 @@ public final class QuoteHistory {
     if (e.isin() != null && !e.isin().isBlank()) {
       row.put(ChangeCsv.ISIN, e.isin().strip());
     } else if (e.ticker() != null && !e.ticker().isBlank()) {
-      row.put(ChangeCsv.TICKER, e.ticker().strip());
+      row.put(ChangeCsv.TICKER_SYMBOL, e.ticker().strip());
     } else {
-      row.put(ChangeCsv.SECURITY, e.name());
+      row.put(ChangeCsv.SECURITY_NAME, e.name());
     }
     row.put(ChangeCsv.TARGET, range);
     return row;
@@ -153,7 +153,7 @@ public final class QuoteHistory {
     for (final var e : entries) {
       for (final var q : e.quotes()) {
         rows.add(Map.of(ChangeCsv.TYPE, ChangeType.QUOTE.label(), ChangeCsv.DATE, q.date().toString(),
-            ChangeCsv.SECURITY, e.name(), ChangeCsv.ISIN, Labels.orEmpty(e.isin()), ChangeCsv.TICKER,
+            ChangeCsv.SECURITY_NAME, e.name(), ChangeCsv.ISIN, Labels.orEmpty(e.isin()), ChangeCsv.TICKER_SYMBOL,
             Labels.orEmpty(e.ticker()), ChangeCsv.VALUE, q.quote().toPlainString()));
       }
     }

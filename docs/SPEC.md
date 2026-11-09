@@ -73,8 +73,7 @@ command. Conventions:
   machine-readable, with exact decimals; `changes` prints rows of a changes CSV for `pp apply` on stdout (redirect
   with `>`), never writing anything itself.
 - `-h, --help` on every command, `-V, --version` for pp and PP. Repeating an option that takes a value is a usage
-  error. The pp 0.1 command names (`report`, `alloc`, `txns`, `groups`, `fees`, `perf`, `flows`, `income`, `prices`,
-  `lookup`, `solve`, `cmp`, `install`, `feed-test`) abort with a usage error naming the new command.
+  error. A mistyped command or option is a usage error with a "did you mean" suggestion.
 - Exit codes: `0` ok, `1` usage error, `2` validation error/abort (nothing written), `3` `check` found problems or
   `backfill` got at most one quote for a security over a range longer than a week.
 - Money is printed with 2 decimals, shares with 4 (8 with `--precise`), quotes with 4.
@@ -109,9 +108,7 @@ rows first), atomically; columns named like PP's CSV import (`Cash Account` = a 
 `Offset Account`, `Filter`, `Security Name`, `Ticker Symbol`, `Quote Feed`...), a value in a column the row type does
 not use aborts; `Filter`/`SetFilter` rows edit PP's filters; `SetAccount` rows store an account's contract fee;
 `SetClassification` rows assign securities and deposit accounts to taxonomy categories; securities resolved by ISIN,
-then ticker symbol, then exact name, and every lookup must match exactly one object. The pp 0.1 layout (`Owner`,
-`Cash`, `Security`, `Ticker`, `Feed`; types `Group`, `SetGroup`, `Price`, `DeletePrice`) is still read with a
-deprecation warning.
+then ticker symbol, then exact name, and every lookup must match exactly one object.
 
 ## 5. Safety rules (enforced in code)
 
@@ -177,9 +174,9 @@ deprecation warning.
 ## 7. Tests
 
 - `./gradlew test`: unit and command tests on a synthetic client built in code (no personal data), including every
-  CSV row type, the column layout and its pp 0.1 predecessor, aborts, duplicate guard, quote deletion, Edit/Delete
-  cross-entries, splits (forward, reverse, split guard), filters, diff, check (including quote dates, jumps and gaps)
-  and promote (with a fake PP process).
+  CSV row type, the column layout, aborts, duplicate guard, quote deletion, Edit/Delete cross-entries, splits
+  (forward, reverse, split guard), filters, diff, check (including quote dates, jumps and gaps) and promote (with a
+  fake PP process).
 - `./gradlew networkTest`: Yahoo search and full-history download.
 - Real-data acceptance tests are kept outside the repository (`testdata/private/`, git-ignored): they replay a real
   reconciliation and compare the resulting statement of assets to the cent.

@@ -35,6 +35,8 @@ import ppcli.portfolio.Valuation;
  * stored quote of that date (or the last one before it).
  */
 public final class Rebalancer {
+  /** Column of the targets CSV naming a security by ISIN, ticker symbol or exact name. */
+  private static final String TARGET_SECURITY = "Security";
   /** Note of the balancing row in the changes CSV. */
   static final String BALANCE_NOTE = "pp rebalance: balances the net cash of the rows above";
 
@@ -97,12 +99,12 @@ public final class Rebalancer {
     try (final var reader = Files.newBufferedReader(csv, StandardCharsets.UTF_8);
         final var parser = CSVParser.builder().setReader(reader).setFormat(format).get()) {
       final var header = parser.getHeaderNames().stream().map(h -> h.replace("﻿", "").strip()).toList();
-      if (!header.contains(ChangeCsv.SECURITY) || !header.contains(ChangeCsv.SHARES)) {
+      if (!header.contains(TARGET_SECURITY) || !header.contains(ChangeCsv.SHARES)) {
         throw CliException.abort(file + ": columns Security and Shares are required");
       }
       for (final var record : parser) {
         final var line = parser.getCurrentLineNumber();
-        final var name = record.get(header.indexOf(ChangeCsv.SECURITY));
+        final var name = record.get(header.indexOf(TARGET_SECURITY));
         try {
           final var security = security(client, name);
           if (targets.put(security, Decimals.shares(
@@ -190,10 +192,11 @@ public final class Rebalancer {
     final var rows = new ArrayList<Map<String, String>>();
     for (final var t : solution.trades()) {
       if (t.type() != null) {
-        rows.add(Map.of(ChangeCsv.TYPE, t.type(), ChangeCsv.OWNER, solution.securitiesAccount(), ChangeCsv.CASH,
-            solution.referenceAccount(), ChangeCsv.DATE, solution.date().toString(), ChangeCsv.SECURITY, t.security(),
-            ChangeCsv.ISIN, Labels.orEmpty(t.isin()), ChangeCsv.TICKER, Labels.orEmpty(t.ticker()), ChangeCsv.SHARES,
-            t.delta().abs().toPlainString(), ChangeCsv.VALUE, t.value().toPlainString()));
+        rows.add(Map.of(ChangeCsv.TYPE, t.type(), ChangeCsv.OWNER, solution.securitiesAccount(),
+            ChangeCsv.CASH_ACCOUNT, solution.referenceAccount(), ChangeCsv.DATE, solution.date().toString(),
+            ChangeCsv.SECURITY_NAME, t.security(), ChangeCsv.ISIN, Labels.orEmpty(t.isin()),
+            ChangeCsv.TICKER_SYMBOL, Labels.orEmpty(t.ticker()), ChangeCsv.SHARES, t.delta().abs().toPlainString(),
+            ChangeCsv.VALUE, t.value().toPlainString()));
       }
     }
     if (solution.netCash().signum() != 0) {

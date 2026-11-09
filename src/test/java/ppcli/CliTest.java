@@ -68,17 +68,11 @@ class CliTest {
     assertFalse(unknown.err().contains("see: pp bogus"));
 
     assertTrue(CliRunner.run("statment").err().contains("did you mean 'statement'?"));
-    final var renamed = CliRunner.run("report");
-    assertEquals(ExitCode.USAGE, renamed.exitCode());
-    assertTrue(renamed.err().contains("'pp report' was renamed to 'pp statement'"), renamed.err());
-    assertTrue(CliRunner.run("feed-test").err().contains("'pp quotes --test-feeds'"));
 
     final var badOption = CliRunner.run("statement", "-f", "x.xml", "--acounts", "f");
     assertEquals(ExitCode.USAGE, badOption.exitCode());
     assertTrue(badOption.err().contains("unknown option --acounts (did you mean --accounts?)"), badOption.err());
     assertTrue(badOption.err().contains("see: pp statement --help"));
-    assertTrue(CliRunner.run("performance", "--by", "year").err().contains("--by (replaced by --per)"));
-    assertTrue(CliRunner.run("statement", "--json").err().contains("--json (replaced by --format json)"));
     assertTrue(CliRunner.run("statement", "-x").err().contains("unknown option -x"));
     assertTrue(CliRunner.run("statement", "--format", "csv", "-f", "x.xml").err()
         .contains("bad --format 'csv' (expected table, json)"));
@@ -98,9 +92,6 @@ class CliTest {
     assertEquals(fromEnv.out(), CliRunner.run("-f", xml, "statement", "--totals").out(), "-f before the command");
     assertEquals(fromEnv.out(), CliRunner.run("--file=" + xml, "statement", "--totals").out());
 
-    final var oldStyle = CliRunner.run("statement", xml);
-    assertEquals(ExitCode.USAGE, oldStyle.exitCode());
-    assertTrue(oldStyle.err().contains("set PP_FILE (the portfolio file is no longer an argument)"), oldStyle.err());
   }
 
   @Test

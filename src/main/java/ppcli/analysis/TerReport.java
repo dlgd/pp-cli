@@ -218,7 +218,7 @@ public final class TerReport {
         .map(l -> {
           final var row = new HashMap<String, String>();
           row.put(ChangeCsv.TYPE, ChangeType.SET_SECURITY.label());
-          row.put(l.isin() == null || l.isin().isBlank() ? ChangeCsv.SECURITY : ChangeCsv.ISIN,
+          row.put(l.isin() == null || l.isin().isBlank() ? ChangeCsv.SECURITY_NAME : ChangeCsv.ISIN,
               l.isin() == null || l.isin().isBlank() ? l.security() : l.isin().strip());
           row.put(ChangeCsv.TARGET, SecurityAttributes.TER + "=?%");
           return (Map<String, String>) row;

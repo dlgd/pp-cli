@@ -196,10 +196,10 @@ public final class ChangeApplier {
 
   private String buySell(final ChangeRow row, final boolean buy) {
     final var portfolio = Resolver.portfolio(client, row.require(ChangeCsv.OWNER));
-    final var account = row.has(ChangeCsv.CASH)
-        ? Resolver.account(client, row.get(ChangeCsv.CASH))
-        : Optional.ofNullable(portfolio.getReferenceAccount()).orElseThrow(() -> CliException.abort(
-            "no " + row.column(ChangeCsv.CASH) + " and '" + portfolio.getName() + "' has no reference account"));
+    final var account = row.has(ChangeCsv.CASH_ACCOUNT)
+        ? Resolver.account(client, row.get(ChangeCsv.CASH_ACCOUNT))
+        : Optional.ofNullable(portfolio.getReferenceAccount()).orElseThrow(() -> CliException.abort("no "
+            + row.column(ChangeCsv.CASH_ACCOUNT) + " and '" + portfolio.getName() + "' has no reference account"));
     final var security = security(row);
     final var currency = account.getCurrencyCode();
     requireCurrency(security, currency);
@@ -319,8 +319,9 @@ public final class ChangeApplier {
 
   /** Creates a deposit account named {@code Owner}, in the currency given in {@code Note} (default: base currency). */
   private String newAccount(final ChangeRow row) {
-    rejectColumns(row, ChangeCsv.CASH, ChangeCsv.DATE, ChangeCsv.SECURITY, ChangeCsv.ISIN, ChangeCsv.TICKER,
-        ChangeCsv.SHARES, ChangeCsv.VALUE, ChangeCsv.FEES, ChangeCsv.TAXES, ChangeCsv.FEED, ChangeCsv.TARGET);
+    rejectColumns(row, ChangeCsv.CASH_ACCOUNT, ChangeCsv.DATE, ChangeCsv.SECURITY_NAME, ChangeCsv.ISIN,
+        ChangeCsv.TICKER_SYMBOL, ChangeCsv.SHARES, ChangeCsv.VALUE, ChangeCsv.FEES, ChangeCsv.TAXES,
+        ChangeCsv.QUOTE_FEED, ChangeCsv.TARGET);
     final var name = newOwnerName(row);
     final var currency = row.has(ChangeCsv.NOTE) ? row.get(ChangeCsv.NOTE) : client.getBaseCurrency();
     if (!currency.matches("[A-Z]{3}") || CurrencyUnit.getInstance(currency) == null) {
@@ -335,10 +336,11 @@ public final class ChangeApplier {
 
   /** Creates a securities account named {@code Owner} whose reference account is {@code Cash}. */
   private String newPortfolio(final ChangeRow row) {
-    rejectColumns(row, ChangeCsv.DATE, ChangeCsv.SECURITY, ChangeCsv.ISIN, ChangeCsv.TICKER, ChangeCsv.SHARES,
-        ChangeCsv.VALUE, ChangeCsv.FEES, ChangeCsv.TAXES, ChangeCsv.NOTE, ChangeCsv.FEED, ChangeCsv.TARGET);
+    rejectColumns(row, ChangeCsv.DATE, ChangeCsv.SECURITY_NAME, ChangeCsv.ISIN, ChangeCsv.TICKER_SYMBOL,
+        ChangeCsv.SHARES, ChangeCsv.VALUE, ChangeCsv.FEES, ChangeCsv.TAXES, ChangeCsv.NOTE, ChangeCsv.QUOTE_FEED,
+        ChangeCsv.TARGET);
     final var name = newOwnerName(row);
-    final var reference = Resolver.account(client, row.require(ChangeCsv.CASH));
+    final var reference = Resolver.account(client, row.require(ChangeCsv.CASH_ACCOUNT));
     final var portfolio = new Portfolio(name);
     portfolio.setReferenceAccount(reference);
     client.addPortfolio(portfolio);
@@ -366,8 +368,9 @@ public final class ChangeApplier {
    * {@code contractFee=0.6%} (a yearly rate on its value, read by {@code pp ter}); an empty value clears it.
    */
   private String setAccount(final ChangeRow row) {
-    rejectColumns(row, ChangeCsv.CASH, ChangeCsv.DATE, ChangeCsv.SECURITY, ChangeCsv.ISIN, ChangeCsv.TICKER,
-        ChangeCsv.SHARES, ChangeCsv.VALUE, ChangeCsv.FEES, ChangeCsv.TAXES, ChangeCsv.NOTE, ChangeCsv.FEED);
+    rejectColumns(row, ChangeCsv.CASH_ACCOUNT, ChangeCsv.DATE, ChangeCsv.SECURITY_NAME, ChangeCsv.ISIN,
+        ChangeCsv.TICKER_SYMBOL, ChangeCsv.SHARES, ChangeCsv.VALUE, ChangeCsv.FEES, ChangeCsv.TAXES, ChangeCsv.NOTE,
+        ChangeCsv.QUOTE_FEED);
     final var owner = Resolver.owner(client, row.require(ChangeCsv.OWNER));
     final var keys = keyValues(row.require(ChangeCsv.TARGET),
         List.of(AccountAttributes.CONTRACT_FEE.toLowerCase(Locale.ROOT)));
@@ -388,8 +391,9 @@ public final class ChangeApplier {
    * or last.
    */
   private String newFilter(final ChangeRow row) {
-    rejectColumns(row, ChangeCsv.CASH, ChangeCsv.DATE, ChangeCsv.SECURITY, ChangeCsv.ISIN, ChangeCsv.TICKER,
-        ChangeCsv.SHARES, ChangeCsv.VALUE, ChangeCsv.FEES, ChangeCsv.TAXES, ChangeCsv.FEED);
+    rejectColumns(row, ChangeCsv.CASH_ACCOUNT, ChangeCsv.DATE, ChangeCsv.SECURITY_NAME, ChangeCsv.ISIN,
+        ChangeCsv.TICKER_SYMBOL, ChangeCsv.SHARES, ChangeCsv.VALUE, ChangeCsv.FEES, ChangeCsv.TAXES,
+        ChangeCsv.QUOTE_FEED);
     final var name = row.require(ChangeCsv.OWNER);
     if (!Filters.named(client, name).isEmpty()) {
       throw CliException.abort("filter '" + name + "' already exists");
@@ -421,8 +425,9 @@ public final class ChangeApplier {
    * kept.
    */
   private String setFilter(final ChangeRow row) {
-    rejectColumns(row, ChangeCsv.CASH, ChangeCsv.DATE, ChangeCsv.SECURITY, ChangeCsv.ISIN, ChangeCsv.TICKER,
-        ChangeCsv.SHARES, ChangeCsv.VALUE, ChangeCsv.FEES, ChangeCsv.TAXES, ChangeCsv.NOTE, ChangeCsv.FEED);
+    rejectColumns(row, ChangeCsv.CASH_ACCOUNT, ChangeCsv.DATE, ChangeCsv.SECURITY_NAME, ChangeCsv.ISIN,
+        ChangeCsv.TICKER_SYMBOL, ChangeCsv.SHARES, ChangeCsv.VALUE, ChangeCsv.FEES, ChangeCsv.TAXES, ChangeCsv.NOTE,
+        ChangeCsv.QUOTE_FEED);
     final var filter = Resolver.filter(client, row.require(ChangeCsv.OWNER));
     final var toAdd = new ArrayList<String>();
     final var toRemove = new ArrayList<String>();
@@ -519,8 +524,8 @@ public final class ChangeApplier {
    * range may match none. The latest quote is left alone.
    */
   private String deleteQuote(final ChangeRow row) {
-    rejectColumns(row, ChangeCsv.OWNER, ChangeCsv.CASH, ChangeCsv.SHARES, ChangeCsv.VALUE, ChangeCsv.FEES,
-        ChangeCsv.TAXES, ChangeCsv.FEED);
+    rejectColumns(row, ChangeCsv.OWNER, ChangeCsv.CASH_ACCOUNT, ChangeCsv.SHARES, ChangeCsv.VALUE, ChangeCsv.FEES,
+        ChangeCsv.TAXES, ChangeCsv.QUOTE_FEED);
     if (row.has(ChangeCsv.DATE) == row.has(ChangeCsv.TARGET)) {
       throw CliException.abort("give either Date or Target = from=yyyy-mm-dd;to=yyyy-mm-dd");
     }
@@ -597,8 +602,8 @@ public final class ChangeApplier {
    * divided by the ratio, the latest quote is left alone, and a split event is recorded on the security.
    */
   private String split(final ChangeRow row) {
-    rejectColumns(row, ChangeCsv.OWNER, ChangeCsv.CASH, ChangeCsv.SHARES, ChangeCsv.FEES, ChangeCsv.TAXES,
-        ChangeCsv.FEED, ChangeCsv.TARGET);
+    rejectColumns(row, ChangeCsv.OWNER, ChangeCsv.CASH_ACCOUNT, ChangeCsv.SHARES, ChangeCsv.FEES, ChangeCsv.TAXES,
+        ChangeCsv.QUOTE_FEED, ChangeCsv.TARGET);
     final var security = security(row);
     final var exDate = date(row);
     final var ratio = Decimals.ratio(row.require(ChangeCsv.VALUE));
@@ -690,7 +695,7 @@ public final class ChangeApplier {
   }
 
   private String newSecurity(final ChangeRow row) {
-    final var name = row.require(ChangeCsv.SECURITY);
+    final var name = row.require(ChangeCsv.SECURITY_NAME);
     for (final var other : client.getSecurities()) {
       if (name.equals(Labels.security(other))) {
         throw CliException.abort("security '" + name + "' already exists");
@@ -699,8 +704,8 @@ public final class ChangeApplier {
         throw CliException.abort("ISIN " + row.get(ChangeCsv.ISIN) + " already used by "
             + "'" + Labels.security(other) + "'");
       }
-      if (row.has(ChangeCsv.TICKER) && row.get(ChangeCsv.TICKER).equals(other.getTickerSymbol())) {
-        throw CliException.abort("ticker " + row.get(ChangeCsv.TICKER) + " already used by "
+      if (row.has(ChangeCsv.TICKER_SYMBOL) && row.get(ChangeCsv.TICKER_SYMBOL).equals(other.getTickerSymbol())) {
+        throw CliException.abort("ticker " + row.get(ChangeCsv.TICKER_SYMBOL) + " already used by "
             + "'" + Labels.security(other) + "'");
       }
     }
@@ -711,10 +716,10 @@ public final class ChangeApplier {
     if (row.has(ChangeCsv.ISIN)) {
       security.setIsin(row.get(ChangeCsv.ISIN));
     }
-    if (row.has(ChangeCsv.TICKER)) {
-      security.setTickerSymbol(row.get(ChangeCsv.TICKER));
+    if (row.has(ChangeCsv.TICKER_SYMBOL)) {
+      security.setTickerSymbol(row.get(ChangeCsv.TICKER_SYMBOL));
     }
-    security.setFeed(feed(row.has(ChangeCsv.FEED) ? row.get(ChangeCsv.FEED) : QuoteFeed.MANUAL));
+    security.setFeed(feed(row.has(ChangeCsv.QUOTE_FEED) ? row.get(ChangeCsv.QUOTE_FEED) : QuoteFeed.MANUAL));
     client.addSecurity(security);
     return "+ security " + name + " isin=" + Labels.orEmpty(security.getIsin()) + " ticker="
         + Labels.orEmpty(security.getTickerSymbol()) + " feed=" + security.getFeed() + " " + currency;
@@ -789,8 +794,8 @@ public final class ChangeApplier {
    * (0 removes it) and the vehicle's total may not exceed 100%.
    */
   private String setClassification(final ChangeRow row) {
-    rejectColumns(row, ChangeCsv.CASH, ChangeCsv.DATE, ChangeCsv.SHARES, ChangeCsv.VALUE, ChangeCsv.FEES,
-        ChangeCsv.TAXES, ChangeCsv.NOTE, ChangeCsv.FEED);
+    rejectColumns(row, ChangeCsv.CASH_ACCOUNT, ChangeCsv.DATE, ChangeCsv.SHARES, ChangeCsv.VALUE, ChangeCsv.FEES,
+        ChangeCsv.TAXES, ChangeCsv.NOTE, ChangeCsv.QUOTE_FEED);
     if (row.has(ChangeCsv.OWNER) == row.hasSecurity()) {
       throw CliException.abort("give either " + row.column(ChangeCsv.OWNER) + " (a deposit account) or a security");
     }
@@ -906,7 +911,8 @@ public final class ChangeApplier {
   // ---------------------------------------------------------------- helpers
 
   private Security security(final ChangeRow row) {
-    return Resolver.security(client, row.get(ChangeCsv.ISIN), row.get(ChangeCsv.TICKER), row.get(ChangeCsv.SECURITY));
+    return Resolver.security(client, row.get(ChangeCsv.ISIN), row.get(ChangeCsv.TICKER_SYMBOL),
+        row.get(ChangeCsv.SECURITY_NAME));
   }
 
   private static LocalDate date(final ChangeRow row) {

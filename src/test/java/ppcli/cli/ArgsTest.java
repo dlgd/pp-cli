@@ -43,8 +43,7 @@ class ArgsTest {
   }
 
   @Test
-  void unknownOptionsNameTheirReplacementOrAKnownOneClose() {
-    assertEquals("unknown option --by (replaced by --per)", message("--by", "year"));
+  void unknownOptionsNameAKnownOneClose() {
     assertEquals("unknown option --fro (did you mean --from?)", message("--fro", "x"));
     assertEquals("unknown option --topc (did you mean --topic?)", message("--topc"));
     assertEquals("unknown option --zzz", message("--zzz"));

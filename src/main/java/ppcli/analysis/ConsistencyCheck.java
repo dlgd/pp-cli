@@ -272,7 +272,7 @@ public final class ConsistencyCheck {
           if (security.getIsin() != null && !security.getIsin().isBlank()) {
             row.put(ChangeCsv.ISIN, security.getIsin().strip());
           } else {
-            row.put(ChangeCsv.SECURITY, Labels.security(security));
+            row.put(ChangeCsv.SECURITY_NAME, Labels.security(security));
           }
           row.put(ChangeCsv.VALUE, ratio);
           return " (looks like a " + ratio + " split: " + ChangeCsv.line(row) + ")";

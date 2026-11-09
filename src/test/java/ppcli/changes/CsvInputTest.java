@@ -35,7 +35,7 @@ class CsvInputTest {
 
   @Test
   void readsAnExcelChangesCsv() throws IOException {
-    final var csv = Fixtures.write(dir, "excel.csv", "﻿Type;Owner;Date;Shares;Value;Note\r\n"
+    final var csv = Fixtures.write(dir, "excel.csv", "﻿Type;Cash Account;Date;Shares;Value;Note\r\n"
         + "Deposit;Cash A;2025-01-02;;1234,56;\"virement; janvier\"\r\n\r\n");
     final var row = ChangeCsv.read(csv).getFirst();
     assertEquals("1234.56", row.get(ChangeCsv.VALUE));
@@ -45,7 +45,7 @@ class CsvInputTest {
 
   @Test
   void thousandsSeparatorsStillAbort() throws IOException {
-    final var csv = Fixtures.write(dir, "t.csv", "Type;Owner;Value\nDeposit;Cash A;1 234,56\n");
+    final var csv = Fixtures.write(dir, "t.csv", "Type;Cash Account;Value\nDeposit;Cash A;1 234,56\n");
     final var value = ChangeCsv.read(csv).getFirst().get(ChangeCsv.VALUE);
     final var e = assertThrows(CliException.class, () -> Decimals.amount(value));
     assertTrue(e.getMessage().contains("bad amount"), e.getMessage());

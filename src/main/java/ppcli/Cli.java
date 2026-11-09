@@ -25,14 +25,6 @@ public final class Cli {
   /** Where the full usage guide is published. */
   public static final String USAGE_GUIDE = "https://github.com/dlgd/pp-cli/blob/main/docs/usage.md";
 
-  /** Commands of earlier versions and what replaced them. */
-  static final Map<String, String> RENAMED = Map.ofEntries(
-      Map.entry("report", "statement"), Map.entry("alloc", "taxonomy"), Map.entry("txns", "transactions"),
-      Map.entry("groups", "filters"), Map.entry("fees", "ter"), Map.entry("perf", "performance"),
-      Map.entry("flows", "net-deposits"), Map.entry("income", "payments"), Map.entry("prices", "quotes"),
-      Map.entry("lookup", "search"), Map.entry("solve", "rebalance"), Map.entry("cmp", "diff"),
-      Map.entry("install", "promote"), Map.entry("feed-test", "quotes --test-feeds"));
-
   private static final Set<String> HELP = Set.of("-h", "--help");
 
   private final RunContext context;
@@ -114,14 +106,11 @@ public final class Cli {
     return moved;
   }
 
-  /** The command named {@code name}, or a usage error naming its replacement or a close command. */
+  /** The command named {@code name}, or a usage error naming a close command. */
   private Command command(final String name) {
     final var command = commands.get(name);
     if (command != null) {
       return command;
-    }
-    if (RENAMED.containsKey(name)) {
-      throw CliException.usage("'pp " + name + "' was renamed to 'pp " + RENAMED.get(name) + "' (see pp help)");
     }
     final var hint = Suggest.closest(name, commands.keySet()).map(c -> "; did you mean '" + c + "'?").orElse("");
     throw CliException.usage("unknown command '" + name + "'" + hint + " (see pp help)");

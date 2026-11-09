@@ -19,7 +19,6 @@ All examples use a made-up portfolio: two deposit accounts (`Cash A`, `Cash B`),
   - Change: [rebalance](#pp-rebalance), [apply](#pp-apply), [diff](#pp-diff), [promote](#pp-promote)
   - Verify: [check](#pp-check)
 - [A typical session](#a-typical-session)
-- [Migrating from earlier versions](#migrating-from-earlier-versions)
 
 ## Getting started
 
@@ -405,7 +404,7 @@ pp quotes [<securities>] [--held] --test-feeds [--format table|json]
 | `--format csv` | `Security Name,ISIN,Ticker Symbol,Kind,Date,Quote` with exact quotes; `Kind` is `quote` or `latest` |
 | `--format changes` | the historical quotes as `Quote` rows (the latest quote is left out) |
 | `--set <date=quote;...>` | `Quote` rows for the one matching security, e.g. a manual quote of a fund from a statement. The quote stored before each date is shown on stderr |
-| `--import <file.csv>` | `Quote` rows from a CSV with columns `Date` and `Quote` (or `Value`), optionally `Security` (ISIN, ticker symbol or exact name; rows without one are for the matching security, which must then be unique). Other columns are ignored |
+| `--import <file.csv>` | `Quote` rows from a CSV with columns `Date` and `Quote`, optionally `Security` (ISIN, ticker symbol or exact name; rows without one are for the matching security, which must then be unique). Other columns are ignored |
 | `--test-feeds` | fetch the history and the latest quote of each matching security with its online quote feed, and show what came back: `OK` or `FAIL`, count, first and last date, last quote |
 
 `--set` and `--import` print the rows; nothing is written to the file until you `pp apply` them.
@@ -534,8 +533,6 @@ $ pp apply changes.csv -o new.xml
 applied 1 rows -> new.xml
 ```
 
-A CSV with the column layout of earlier versions (`Owner`, `Cash`, ...) is still read, with a warning.
-
 ### pp diff
 
 The differences between two files by UUID: transactions, filters, securities, quotes, attributes and taxonomies,
@@ -626,43 +623,3 @@ pp statement 2025-12-31 --accounts savings -f new.xml  # now equal to the statem
 pp promote new.xml --topic savings-2025                # with Portfolio Performance closed
 pp check --accounts savings --feeds
 ```
-
-## Migrating from earlier versions
-
-The first public version of pp (0.1) used other command and option names. They were renamed after the words of the
-Portfolio Performance app, and the portfolio file became an option. Old command names fail with a message naming the new one, and old options name their replacement.
-
-| Before | Now |
-|---|---|
-| `pp report <xml> <filter> [date...]` | `pp statement [date...] --accounts <text>` (or `--filter <name>`) |
-| `pp alloc <xml> [filter] --taxonomy <name>` | `pp taxonomy <name>` |
-| `pp txns <xml> <filter> --security s` | `pp transactions --accounts <text> --securities s` |
-| `pp groups <xml>` | `pp filters` |
-| `pp fees <xml>` | `pp ter` |
-| `pp perf <xml> <filter> --by year` | `pp performance --accounts <text> --per year` |
-| `pp flows <xml> <filter>` | `pp net-deposits --accounts <text>` |
-| `pp income <xml> [filter] --securities` | `pp payments --per-security` |
-| `pp risk <xml> <filter> --by year` | `pp risk --accounts <text> --per year` |
-| `pp prices <xml> <security>` | `pp quotes <securities>` |
-| `pp feed-test <xml> [filter] [--held]` | `pp quotes [<securities>] [--held] --test-feeds` |
-| `pp lookup <ISIN>` | `pp search <ISIN>` |
-| `pp solve <xml> <account> <date> <targets.csv> --changes out.csv` | `pp rebalance <account> <targets.csv> --date <date> --format changes > out.csv` |
-| `pp apply <in.xml> <out.xml> <changes.csv>` | `pp apply <changes.csv> -f <in.xml> -o <out.xml>` |
-| `pp cmp <before.xml> <after.xml>` | `pp diff <before.xml> <after.xml>` (or `pp diff <after.xml>` with `-f`) |
-| `pp backfill <in.xml> <out.xml> <security>` | `pp backfill <securities> -f <in.xml> -o <out.xml>` |
-| `pp install <new.xml> <real.xml> --topic t` | `pp promote <new.xml> -f <real.xml> --topic t` |
-| `pp check <xml> [filter] --as-of d --min-negative x` | `pp check --accounts <text> --date d --negative-tolerance x` |
-
-| Option before | Now |
-|---|---|
-| `<xml>` (first argument) | `-f <file.xml>` or `PP_FILE` |
-| `<filter>`, `<filter\|group>` | `--accounts <text,...>` or `--filter <name>`; neither selects all accounts |
-| `--json`, `--csv`, `--as-changes` | `--format json`, `--format csv`, `--format changes` |
-| `--by`, `--every` | `--per` |
-| `--unassigned` | `--without-classification` |
-
-The changes CSV uses PP's column names (`Cash Account`, `Securities Account`, `Offset Account`, `Filter`,
-`Security Name`, `Ticker Symbol`, `Quote Feed`) and the row types `Filter`, `SetFilter`, `Quote` and `DeleteQuote`
-replace `Group`, `SetGroup`, `Price` and `DeletePrice`. Files in the old layout are still read, with a warning; see
-[changes-csv.md](changes-csv.md). JSON output follows the same words (`netDeposits`, `delta`, `securitiesAccounts`,
-`withoutClassification`...).

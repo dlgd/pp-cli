@@ -74,8 +74,7 @@ explained and verified. Work read-only first, change a **copy**, verify, then (o
   column the row type does not use aborts; `#` lines are comments). The account a row is about goes in
   `Cash Account` (deposit account rows), `Securities Account` (securities account rows) or `Filter` (filter rows).
   Security = `ISIN`, else `Ticker Symbol`, else exact trimmed `Security Name`; must match exactly one. Decimals with
-  `.`. Files in the pp 0.1 layout (`Owner`, `Cash`, `Security`, `Ticker`, `Feed`) are still read with a deprecation
-  warning: write new ones in this layout.
+  `.`.
   - `Account`: Cash Account = name, currency in Note (default base currency). `Portfolio`: Securities Account =
     name, Cash Account = reference account (existing, or from an earlier `Account` row). Abort if the name is taken.
     Both run before all other rows, so one CSV opens a new contract's accounts and books into them.

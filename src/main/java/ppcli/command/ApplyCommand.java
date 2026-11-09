@@ -101,7 +101,6 @@ public final class ApplyCommand implements Command {
 
     final var client = PortfolioFiles.load(in);
     final var rows = ChangeCsv.read(csv);
-    ChangeCsv.deprecations(rows).forEach(w -> context.err().println("warning: " + w));
     final var destructive = rows.stream()
         .anyMatch(r -> ChangeType.fromLabel(r.get(ChangeCsv.TYPE)).map(ChangeType::isDestructive).orElse(false));
     final var unconfirmed = destructive && !args.flag("yes");

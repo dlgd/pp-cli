@@ -24,27 +24,20 @@ import ppcli.cli.CliException;
  * {@code Offset Account}, {@code Security Name}, {@code Ticker Symbol}...). Unknown columns are an error; missing
  * columns read as empty; a value in a column the row type does not use is an error.
  *
- * <p>Rows are handed to {@link ChangeApplier} with internal fields ({@link #OWNER}, {@link #CASH}, {@link #TARGET}...)
- * whatever the column they came from: the account a row is about ({@link #OWNER}) is in {@code Cash Account} for
- * deposit account rows, in {@code Securities Account} for securities account rows and in {@code Filter} for filter
- * rows. The column layout of pp 0.1 ({@code Owner}, {@code Cash}, {@code Security}, {@code Ticker}, {@code Feed}) is
- * still read, with a warning.
+ * <p>Rows are handed to {@link ChangeApplier} by field. Most fields are named after their column; two depend on the
+ * row type: the account or filter a row is about ({@link #OWNER}) is in {@code Cash Account} for deposit account
+ * rows, in {@code Securities Account} for securities account rows and in {@code Filter} for filter rows, and the
+ * other account of a transfer ({@link #TARGET}) is in {@code Offset Account}.
  */
 public final class ChangeCsv {
   /** Field and column: row type, see {@link ChangeType}. */
   public static final String TYPE = "Type";
-  /** Field: the deposit account, securities account or filter the row is about. */
+  /** Field: the deposit account, securities account or filter the row is about (PP's transaction owner). */
   public static final String OWNER = "Owner";
-  /** Field: the deposit account of a Buy/Sell, or the reference account of a new securities account. */
-  public static final String CASH = "Cash";
   /** Field and column: date {@code yyyy-mm-dd}. */
   public static final String DATE = "Date";
-  /** Field: security name (exact, trimmed), column {@value #SECURITY_NAME}. */
-  public static final String SECURITY = "Security";
   /** Field and column: security ISIN. */
   public static final String ISIN = "ISIN";
-  /** Field: security ticker symbol, column {@value #TICKER_SYMBOL}. */
-  public static final String TICKER = "Ticker";
   /** Field and column: number of shares. */
   public static final String SHARES = "Shares";
   /** Field and column: amount, quote for {@code Quote} rows, ratio for {@code Split} rows. */
@@ -55,8 +48,6 @@ public final class ChangeCsv {
   public static final String TAXES = "Taxes";
   /** Field and column: free text; currency of a new account or security. */
   public static final String NOTE = "Note";
-  /** Field: quote feed id of a new security, column {@value #QUOTE_FEED}. */
-  public static final String FEED = "Feed";
   /**
    * Field: the other account of a transfer (column {@value #OFFSET_ACCOUNT}), else column {@code Target}: transaction
    * UUID or {@code key=value} list (attributes, date range, members), depending on the type.
@@ -65,7 +56,10 @@ public final class ChangeCsv {
   /** Key of a row map that {@link #write} prints as a {@code #} comment line instead of a row. */
   public static final String COMMENT = "#";
 
-  /** Column: the deposit account of the row. */
+  /**
+   * Column of the deposit account a row is about; also the field and column of the deposit account of a Buy or Sell
+   * and of the reference account of a new securities account.
+   */
   public static final String CASH_ACCOUNT = "Cash Account";
   /** Column: the securities account of the row. */
   public static final String SECURITIES_ACCOUNT = "Securities Account";
@@ -73,27 +67,19 @@ public final class ChangeCsv {
   public static final String OFFSET_ACCOUNT = "Offset Account";
   /** Column: the PP filter of a Filter or SetFilter row. */
   public static final String FILTER = "Filter";
-  /** Column: the security name. */
+  /** Field and column: the security name (exact, trimmed). */
   public static final String SECURITY_NAME = "Security Name";
-  /** Column: the security ticker symbol. */
+  /** Field and column: the security ticker symbol. */
   public static final String TICKER_SYMBOL = "Ticker Symbol";
-  /** Column: the quote feed of a new security. */
+  /** Field and column: the quote feed id of a new security. */
   public static final String QUOTE_FEED = "Quote Feed";
 
   /** All columns, in the documented order. */
   public static final List<String> COLUMNS = List.of(TYPE, CASH_ACCOUNT, SECURITIES_ACCOUNT, OFFSET_ACCOUNT, FILTER,
       DATE, SECURITY_NAME, ISIN, TICKER_SYMBOL, SHARES, VALUE, FEES, TAXES, NOTE, QUOTE_FEED, TARGET);
 
-  /** The columns of pp 0.1, still read. */
-  public static final List<String> LEGACY_COLUMNS =
-      List.of(TYPE, OWNER, CASH, DATE, SECURITY, ISIN, TICKER, SHARES, VALUE, FEES, TAXES, NOTE, FEED, TARGET);
-
-  /** Columns that only the pp 0.1 layout has ({@code Security Name} was accepted there as well). */
-  private static final Set<String> LEGACY_ONLY = Set.of(OWNER, CASH, SECURITY, TICKER, FEED);
-
-  /** Columns whose field has another name; the others are the same. */
-  private static final Map<String, String> RENAMED_FIELDS =
-      Map.of(SECURITY_NAME, SECURITY, TICKER_SYMBOL, TICKER, QUOTE_FEED, FEED);
+  /** Columns whose field depends on the row type. */
+  private static final Set<String> ROLE_COLUMNS = Set.of(CASH_ACCOUNT, SECURITIES_ACCOUNT, OFFSET_ACCOUNT, FILTER);
 
   private static final Set<ChangeType> SECURITIES_ACCOUNT_ROWS = Set.of(ChangeType.BUY, ChangeType.SELL,
       ChangeType.DELIVERY_IN, ChangeType.DELIVERY_OUT, ChangeType.TRANSFER_SECURITY, ChangeType.PORTFOLIO);
@@ -160,12 +146,7 @@ public final class ChangeCsv {
    */
   static Map<String, String> columns(final ChangeType type, final String setAccountColumn) {
     final var columns = new HashMap<String, String>();
-    for (final var field : LEGACY_COLUMNS) {
-      columns.put(field, field);
-    }
-    RENAMED_FIELDS.forEach((column, field) -> columns.put(field, column));
-    columns.remove(OWNER);
-    columns.remove(CASH);
+    COLUMNS.stream().filter(c -> !ROLE_COLUMNS.contains(c)).forEach(c -> columns.put(c, c));
     if (type != null && SECURITIES_ACCOUNT_ROWS.contains(type)) {
       columns.put(OWNER, SECURITIES_ACCOUNT);
     } else if (type != null && CASH_ACCOUNT_ROWS.contains(type)) {
@@ -176,24 +157,12 @@ public final class ChangeCsv {
       columns.put(OWNER, setAccountColumn);
     }
     if (type != null && WITH_CASH.contains(type)) {
-      columns.put(CASH, CASH_ACCOUNT);
+      columns.put(CASH_ACCOUNT, CASH_ACCOUNT);
     }
     if (type != null && TRANSFERS.contains(type)) {
       columns.put(TARGET, OFFSET_ACCOUNT);
     }
     return columns;
-  }
-
-  /** Warnings about a file using the layout or row types of pp 0.1 (empty when it uses the current ones). */
-  public static List<String> deprecations(final List<ChangeRow> rows) {
-    final var warnings = new ArrayList<String>();
-    if (rows.stream().anyMatch(ChangeRow::legacy)) {
-      warnings.add("the columns Owner, Cash, Security, Ticker and Feed are deprecated: use Cash Account, Securities"
-          + " Account, Offset Account, Filter, Security Name, Ticker Symbol and Quote Feed (docs/changes-csv.md)");
-    }
-    rows.stream().map(r -> r.get(TYPE)).filter(ChangeType::isLegacyLabel).distinct().forEach(label ->
-        warnings.add("row type " + label + " is deprecated: use " + ChangeType.fromLabel(label).orElseThrow().label()));
-    return warnings;
   }
 
   /** Reads all non-blank data rows. */
@@ -214,7 +183,6 @@ public final class ChangeCsv {
     try (final var reader = Files.newBufferedReader(csv, StandardCharsets.UTF_8);
         final var parser = CSVParser.builder().setReader(reader).setFormat(format).get()) {
       final var header = header(file, parser.getHeaderNames());
-      final var legacy = header.stream().anyMatch(LEGACY_ONLY::contains);
       for (final var record : parser) {
         final var line = parser.getCurrentLineNumber();
         if (record.size() > header.size()) {
@@ -226,7 +194,7 @@ public final class ChangeCsv {
           cells.put(column, NUMERIC.contains(column) ? CsvInput.number(record.get(i), delimiter) : record.get(i));
         }
         if (cells.values().stream().anyMatch(v -> !v.isBlank())) {
-          rows.add(legacy ? legacyRow(line, cells) : row(file, line, cells));
+          rows.add(row(file, line, cells));
         }
       }
     } catch (final IOException | UncheckedIOException e) {
@@ -238,7 +206,7 @@ public final class ChangeCsv {
     return rows;
   }
 
-  /** A row of the current layout: cells by column to fields, with the column of each field for messages. */
+  /** A row: cells by column to fields, with the column of each field for messages. */
   private static ChangeRow row(final String file, final long line, final Map<String, String> cells) {
     final var label = cells.getOrDefault(TYPE, "").strip();
     final var type = ChangeType.fromLabel(label).orElse(null);
@@ -264,23 +232,14 @@ public final class ChangeCsv {
             + " is not used by " + label);
       }
     }
-    return new ChangeRow(line, values, columns, false);
-  }
-
-  /** A row of the pp 0.1 layout: columns are fields ({@code Security Name} is {@code Security}). */
-  private static ChangeRow legacyRow(final long line, final Map<String, String> cells) {
-    final var values = new HashMap<String, String>();
-    cells.forEach((column, value) -> values.put(column.equals(SECURITY_NAME) ? SECURITY : column, value));
-    final var columns = new HashMap<String, String>();
-    LEGACY_COLUMNS.forEach(c -> columns.put(c, c));
-    return new ChangeRow(line, values, columns, true);
+    return new ChangeRow(line, values, columns);
   }
 
   private static List<String> header(final String file, final List<String> names) {
     final var header = new ArrayList<String>();
     for (final var raw : names) {
       final var column = raw.replace("\uFEFF", "").strip();
-      if (!COLUMNS.contains(column) && !LEGACY_COLUMNS.contains(column)) {
+      if (!COLUMNS.contains(column)) {
         throw CliException.abort(file + ": unknown column '" + column + "' (allowed: " + String.join(",", COLUMNS)
             + ")");
       }
@@ -291,12 +250,6 @@ public final class ChangeCsv {
     }
     if (!header.contains(TYPE)) {
       throw CliException.abort(file + ": column " + TYPE + " is required");
-    }
-    final var legacy = header.stream().filter(LEGACY_ONLY::contains).toList();
-    final var current = header.stream().filter(c -> !LEGACY_COLUMNS.contains(c) && !c.equals(SECURITY_NAME)).toList();
-    if (!legacy.isEmpty() && !current.isEmpty()) {
-      throw CliException.abort(file + ": columns of the old layout (" + String.join(", ", legacy)
-          + ") mixed with the current ones (" + String.join(", ", current) + ")");
     }
     return header;
   }

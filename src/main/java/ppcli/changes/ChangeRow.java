@@ -10,19 +10,18 @@ import ppcli.cli.CliException;
  * @param line physical line number in the file (for error messages)
  * @param values cell values by field
  * @param columns the CSV column of each field, for error messages
- * @param legacy whether the row comes from a file with the column layout of pp 0.1
  */
-public record ChangeRow(long line, Map<String, String> values, Map<String, String> columns, boolean legacy) {
+public record ChangeRow(long line, Map<String, String> values, Map<String, String> columns) {
 
   public ChangeRow {
     values = Map.copyOf(values);
     columns = Map.copyOf(columns);
   }
 
-  /** A row of the current layout whose columns are given by its type (tests). */
+  /** A row whose columns are given by its type (tests). */
   public ChangeRow(final long line, final Map<String, String> values) {
     this(line, values, ChangeCsv.columns(ChangeType.fromLabel(values.getOrDefault(ChangeCsv.TYPE, "").strip())
-        .orElse(null), ChangeCsv.CASH_ACCOUNT), false);
+        .orElse(null), ChangeCsv.CASH_ACCOUNT));
   }
 
   /** The trimmed value of {@code field}, empty when missing. */
@@ -56,6 +55,6 @@ public record ChangeRow(long line, Map<String, String> values, Map<String, Strin
 
   /** Whether the row references a security (ISIN, ticker symbol or security name). */
   public boolean hasSecurity() {
-    return has(ChangeCsv.ISIN) || has(ChangeCsv.TICKER) || has(ChangeCsv.SECURITY);
+    return has(ChangeCsv.ISIN) || has(ChangeCsv.TICKER_SYMBOL) || has(ChangeCsv.SECURITY_NAME);
   }
 }

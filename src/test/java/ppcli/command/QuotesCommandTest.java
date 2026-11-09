@@ -172,13 +172,13 @@ class QuotesCommandTest {
         Quote,,,,,2025-01-31,,,BETA,,10.5,,,,,
         Quote,,,,,2025-01-31,,XX0000000001,,,54,,,,,
         """, run.out());
-    final var single = Fixtures.write(dir, "alpha.csv", "Date,Value\n2025-01-31,54\n");
+    final var single = Fixtures.write(dir, "alpha.csv", "Date,Quote\n2025-01-31,54\n");
     assertTrue(CliRunner.run("quotes", "-f", file, "alpha", "--import",
         single).out().contains("Quote,,,,,2025-01-31,,XX0000000001"));
     final var none = CliRunner.run("quotes", "-f", file, "--import", single);
     assertEquals(ExitCode.ABORT, none.exitCode());
     assertTrue(none.err().contains("alpha.csv line 2"), none.err());
     assertEquals(ExitCode.ABORT, CliRunner.run("quotes", "-f", file, "--import", Fixtures.write(dir, "bad.csv",
-        "Day,Quote\n2025-01-31,1\n")).exitCode());
+        "Date,Price\n2025-01-31,1\n")).exitCode(), "only the Quote column holds quotes");
   }
 }

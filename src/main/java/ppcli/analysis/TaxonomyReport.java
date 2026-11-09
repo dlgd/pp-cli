@@ -191,7 +191,7 @@ public final class TaxonomyReport {
       } else if (l.isin() != null && !l.isin().isBlank()) {
         row.put(ChangeCsv.ISIN, l.isin());
       } else {
-        row.put(ChangeCsv.SECURITY, l.name());
+        row.put(ChangeCsv.SECURITY_NAME, l.name());
       }
       row.put(ChangeCsv.TARGET, "taxonomy=" + r.taxonomyId() + ";category="
           + (l.assigned().compareTo(HUNDRED) == 0 ? ""

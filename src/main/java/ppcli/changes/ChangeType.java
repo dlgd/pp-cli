@@ -42,13 +42,13 @@ public enum ChangeType {
   /** Change attributes of a deposit or securities account (contract fee). */
   SET_ACCOUNT("SetAccount"),
   /** Create a PP filter (a named set of deposit and securities accounts). */
-  FILTER("Filter", "Group"),
+  FILTER("Filter"),
   /** Add or remove members of a filter. */
-  SET_FILTER("SetFilter", "SetGroup"),
+  SET_FILTER("SetFilter"),
   /** Add or replace a security quote. */
-  QUOTE("Quote", "Price"),
+  QUOTE("Quote"),
   /** Delete the security quotes at one date or in a date range. */
-  DELETE_QUOTE("DeleteQuote", "DeletePrice"),
+  DELETE_QUOTE("DeleteQuote"),
   /** Stock split: scales shares and earlier quotes of a security, like PP's stock split wizard. */
   SPLIT("Split"),
   /** Create a security. */
@@ -64,34 +64,19 @@ public enum ChangeType {
 
   private final String label;
   private final AccountTransaction.Type accountType;
-  private final String legacyLabel;
 
   ChangeType(final String label) {
-    this(label, null, null);
-  }
-
-  ChangeType(final String label, final String legacyLabel) {
-    this(label, null, legacyLabel);
+    this(label, null);
   }
 
   ChangeType(final String label, final AccountTransaction.Type accountType) {
-    this(label, accountType, null);
-  }
-
-  ChangeType(final String label, final AccountTransaction.Type accountType, final String legacyLabel) {
     this.label = label;
     this.accountType = accountType;
-    this.legacyLabel = legacyLabel;
   }
 
-  /** The type for a CSV value (exact, case-sensitive); the labels of pp 0.1 are accepted. */
+  /** The type for a CSV value (exact, case-sensitive). */
   public static Optional<ChangeType> fromLabel(final String label) {
-    return Arrays.stream(values()).filter(t -> t.label.equals(label) || label.equals(t.legacyLabel)).findFirst();
-  }
-
-  /** Whether {@code label} is a row type label of pp 0.1 that has been renamed. */
-  public static boolean isLegacyLabel(final String label) {
-    return Arrays.stream(values()).anyMatch(t -> label.equals(t.legacyLabel));
+    return Arrays.stream(values()).filter(t -> t.label.equals(label)).findFirst();
   }
 
   /** The value written in the CSV. */

@@ -33,9 +33,6 @@ The commands and their options are described in the [command guide](usage.md); t
 - `Account` and `Portfolio` rows are applied first, then all other rows, each set in file order. So one CSV can
   open an account and fill it, and a `Security` row can be used by later rows. The run is atomic: the first invalid
   row aborts with its line number and nothing is written.
-- The layout of pp 0.1 (columns `Owner`, `Cash`, `Security`, `Ticker`, `Feed`, the account in `Owner` and the other
-  account of a transfer in `Target`) and its row types `Group`, `SetGroup`, `Price` and `DeletePrice` are still read,
-  with a warning on stderr. They are deprecated and will be removed; a header mixing old and new column names aborts.
 
 ## Resolving names
 

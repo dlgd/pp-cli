@@ -36,7 +36,7 @@ class ChangeCsvTest {
     assertEquals(3, rows.getFirst().line());
     assertEquals("quoted, with comma", rows.getFirst().note());
     assertEquals(6, rows.get(1).line());
-    assertEquals("", rows.get(1).get(ChangeCsv.SECURITY), "missing columns read as empty");
+    assertEquals("", rows.get(1).get(ChangeCsv.SECURITY_NAME), "missing columns read as empty");
   }
 
   @Test
@@ -53,8 +53,8 @@ class ChangeCsvTest {
         """);
     final var rows = ChangeCsv.read(csv);
     assertEquals(List.of("Depot", "Cash A"), List.of(rows.get(0).get(ChangeCsv.OWNER),
-        rows.get(0).get(ChangeCsv.CASH)));
-    assertEquals("ALF", rows.get(0).get(ChangeCsv.TICKER));
+        rows.get(0).get(ChangeCsv.CASH_ACCOUNT)));
+    assertEquals("ALF", rows.get(0).get(ChangeCsv.TICKER_SYMBOL));
     assertEquals("Cash A", rows.get(1).get(ChangeCsv.OWNER));
     assertEquals("Cash B", rows.get(2).get(ChangeCsv.TARGET));
     assertEquals("Offset Account", rows.get(2).column(ChangeCsv.TARGET));
@@ -62,9 +62,8 @@ class ChangeCsvTest {
         rows.get(3).get(ChangeCsv.TARGET)));
     assertEquals("Mine", rows.get(4).get(ChangeCsv.OWNER));
     assertEquals("Securities Account", rows.get(5).column(ChangeCsv.OWNER));
-    assertEquals(List.of("Beta", "YAHOO"), List.of(rows.get(6).get(ChangeCsv.SECURITY),
-        rows.get(6).get(ChangeCsv.FEED)));
-    assertEquals(List.of(), ChangeCsv.deprecations(rows));
+    assertEquals(List.of("Beta", "YAHOO"), List.of(rows.get(6).get(ChangeCsv.SECURITY_NAME),
+        rows.get(6).get(ChangeCsv.QUOTE_FEED)));
   }
 
   @Test
@@ -77,31 +76,11 @@ class ChangeCsvTest {
   }
 
   @Test
-  void acceptsTheLayoutAndRowTypesOfVersion01WithAWarning() throws IOException {
-    final var csv = Fixtures.write(dir, "legacy.csv", """
-        Owner,Cash,Date,Type,Security Name,ISIN,Ticker,Shares,Value,Note,Target
-        Depot,Cash A,2025-01-02,Buy,Alpha,,,1,50,,
-        ,,2025-01-02,Price,,XX1,,,50,,
-        Mine,,,SetGroup,,,,,,,add=Depot
-        """);
-    final var rows = ChangeCsv.read(csv);
-    assertEquals("Alpha", rows.getFirst().get(ChangeCsv.SECURITY));
-    assertEquals(List.of("Depot", "Cash A"), List.of(rows.get(0).get(ChangeCsv.OWNER),
-        rows.get(0).get(ChangeCsv.CASH)));
-    assertEquals("Owner", rows.getFirst().column(ChangeCsv.OWNER));
-    final var warnings = ChangeCsv.deprecations(rows);
-    assertEquals(3, warnings.size(), warnings.toString());
-    assertTrue(warnings.get(0).startsWith("the columns Owner, Cash, Security, Ticker and Feed are deprecated"));
-    assertTrue(warnings.contains("row type Price is deprecated: use Quote"), warnings.toString());
-    assertTrue(warnings.contains("row type SetGroup is deprecated: use SetFilter"), warnings.toString());
-  }
-
-  @Test
   void writesTheColumnsOfEachRowType() {
     final var out = new ByteArrayOutputStream();
     ChangeCsv.write(new PrintStream(out, true, StandardCharsets.UTF_8), List.of(
-        Map.of(ChangeCsv.TYPE, "Buy", ChangeCsv.OWNER, "Depot", ChangeCsv.CASH, "Cash A",
-            ChangeCsv.TICKER, "ALF"),
+        Map.of(ChangeCsv.TYPE, "Buy", ChangeCsv.OWNER, "Depot", ChangeCsv.CASH_ACCOUNT, "Cash A",
+            ChangeCsv.TICKER_SYMBOL, "ALF"),
         Map.of(ChangeCsv.COMMENT, "a comment"),
         Map.of(ChangeCsv.TYPE, "TransferCash", ChangeCsv.OWNER, "Cash A", ChangeCsv.TARGET, "Cash B")));
     assertEquals(String.join(",", ChangeCsv.COLUMNS) + "\n"
@@ -117,8 +96,7 @@ class ChangeCsvTest {
     assertMessage("Cash Account,Value\nA,1\n", "column Type is required");
     assertMessage("Type,Cash Account\n", "no rows");
     assertMessage("Type,Cash Account\nDeposit,A,extra\n", "more fields than header columns");
-    assertMessage("Type,Owner,Cash Account\nDeposit,A,B\n", "columns of the old layout (Owner) mixed with the current"
-        + " ones (Cash Account)");
+    assertMessage("Type,Owner,Cash\nDeposit,A,B\n", "unknown column 'Owner'");
   }
 
   private void assertMessage(final String content, final String expected) throws IOException {

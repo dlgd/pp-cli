@@ -11,7 +11,7 @@ All notable changes to this project are documented here. The format follows
   classification). Commands renamed: `report` → `statement`, `alloc` → `taxonomy`, `txns` → `transactions`,
   `groups` → `filters`, `fees` → `ter`, `perf` → `performance`, `flows` → `net-deposits`, `income` → `payments`,
   `prices` → `quotes`, `lookup` → `search`, `solve` → `rebalance`, `cmp` → `diff`, `install` → `promote`;
-  `feed-test` became `pp quotes --test-feeds`. An old name fails with a message naming the new one.
+  `feed-test` became `pp quotes --test-feeds`. Old names are unknown commands.
 - The portfolio file is an option, `-f, --file <file.xml>`, defaulting to the `PP_FILE` environment variable.
   `apply` and `backfill` write the copy given with `-o, --output`; `promote <new.xml>` replaces the `-f` file;
   `diff <after.xml>` compares with the `-f` file (or takes both files).
@@ -21,18 +21,19 @@ All notable changes to this project are documented here. The format follows
   `--every`; `pp check --date` and `--negative-tolerance` replace `--as-of` and `--min-negative`; `pp payments
   --per-security` replaces `--securities`; `pp taxonomy <name> --without-classification` replaces
   `--taxonomy <name> --unassigned`; `pp rebalance --date d --format changes` prints the CSV instead of
-  `--changes out.csv`. An old option name fails with a message naming its replacement.
+  `--changes out.csv`.
 - Changes CSV columns follow PP's CSV import: `Cash Account`, `Securities Account`, `Offset Account`, `Filter`,
   `Security Name`, `Ticker Symbol`, `Quote Feed` replace `Owner`, `Cash`, `Security`, `Ticker`, `Feed`; row types
   `Filter`, `SetFilter`, `Quote`, `DeleteQuote` replace `Group`, `SetGroup`, `Price`, `DeletePrice`. A value in a
-  column the row type does not use aborts. The old layout and type names are still read, with a warning.
+  column the row type does not use aborts. Files with the old columns or type names are rejected.
+- `pp quotes --import` reads the quote from the `Quote` column only (`Price` and `Value` are no longer read).
 - Output and JSON follow the same words, e.g. `DEPOSIT ACCOUNT` / `SECURITIES ACCOUNT` in `pp diff`, the
   `net deposits` and `delta` columns of `pp performance`, JSON keys `netDeposits`, `delta`, `entries`,
   `securitiesAccounts`, `depositAccounts`, `offsetAccount`, `semideviation`, `maxDrawdownDuration`,
   `withoutClassification`, and `date` in `pp check`.
 
 ### Added
-- [docs/usage.md](docs/usage.md): a guide to every command, with options, examples and a migration table.
+- [docs/usage.md](docs/usage.md): a guide to every command, with options and examples.
 - `-h, --help` on every command (anywhere on the command line), `-V` for `--version`, grouped `pp help`, and
   examples in each command's help.
 - "Did you mean" suggestions for mistyped commands and options; short options `-f`, `-o`, `-n` (`--dry-run`), `-y`
