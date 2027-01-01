@@ -67,14 +67,17 @@ class PpInstallTest {
 
     assertTrue(PpInstall.candidates(Map.of(), "Mac OS X", home)
         .contains(Path.of("/Applications/PortfolioPerformance.app/Contents/Eclipse/plugins")));
+    assertTrue(PpInstall.candidates(Map.of(), "Linux", home)
+        .contains(Path.of("/opt/portfolio-performance-bin/plugins")));
   }
 
   @Test
   void notFoundListsWhereItLooked() {
+    // Windows without environment variables: only folders below home, so a PP installed on this machine is not found.
     final var e = assertThrows(IllegalStateException.class,
-        () -> PpInstall.locate(Map.of(), dir, "Linux", dir.resolve("home")));
+        () -> PpInstall.locate(Map.of(), dir, "Windows 11", dir.resolve("home")));
     assertTrue(e.getMessage().startsWith("Portfolio Performance not found. Install it, or set PP_PLUGINS"),
         e.getMessage());
-    assertTrue(e.getMessage().contains(dir.resolve("home/.local/share/portfolio/plugins").toString()), e.getMessage());
+    assertTrue(e.getMessage().contains(dir.resolve("home/PortfolioPerformance/plugins").toString()), e.getMessage());
   }
 }

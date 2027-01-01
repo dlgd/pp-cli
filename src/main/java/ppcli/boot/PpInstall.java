@@ -83,8 +83,8 @@ public final class PpInstall {
       return dirs;
     }
     for (final var dir : List.of(home.resolve(".local/share/portfolio"), Path.of("/opt/portfolio"),
-        Path.of("/opt/PortfolioPerformance"), Path.of("/usr/lib/portfolio"), home.resolve("portfolio"),
-        home.resolve("PortfolioPerformance"))) {
+        Path.of("/opt/PortfolioPerformance"), Path.of("/opt/portfolio-performance-bin"), Path.of("/usr/lib/portfolio"),
+        home.resolve("portfolio"), home.resolve("PortfolioPerformance"))) {
       dirs.add(dir.resolve("plugins"));
     }
     return dirs;

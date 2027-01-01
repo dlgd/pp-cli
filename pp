@@ -49,6 +49,7 @@ find_java() {
     return 0
   fi
   for plugins in "$HOME/.local/share/portfolio/plugins" /opt/portfolio/plugins /opt/PortfolioPerformance/plugins \
+      /opt/portfolio-performance-bin/plugins \
       /Applications/PortfolioPerformance.app/Contents/Eclipse/plugins \
       "$HOME/Applications/PortfolioPerformance.app/Contents/Eclipse/plugins"; do
     if bundled_java "$plugins"; then

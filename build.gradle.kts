@@ -31,7 +31,8 @@ fun defaultPluginsDir(): File {
                 "$it/Portfolio Performance.app/Contents/Eclipse/plugins")
         }
         else -> listOf("$home/.local/share/portfolio", "/opt/portfolio", "/opt/PortfolioPerformance",
-            "/usr/lib/portfolio", "$home/portfolio", "$home/PortfolioPerformance").map { "$it/plugins" }
+            "/opt/portfolio-performance-bin", "/usr/lib/portfolio", "$home/portfolio", "$home/PortfolioPerformance")
+            .map { "$it/plugins" }
     }.map(::file)
     return candidates.firstOrNull { dir -> dir.listFiles()?.any { coreVersion(it) != null } == true }
         ?: candidates.first()

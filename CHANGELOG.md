@@ -33,6 +33,8 @@ All notable changes to this project are documented here. The format follows
   `withoutClassification`, and `date` in `pp check`.
 
 ### Added
+- Portfolio Performance installed by the AUR package `portfolio-performance-bin` (`/opt/portfolio-performance-bin`) is
+  found without setting `PP_PLUGINS`.
 - [docs/guide.md](docs/guide.md): getting started, conventions and a tour of the commands with example output;
   [docs/commands.md](docs/commands.md): the reference of every command, generated from its help by
   `./gradlew generateDocs` (a test fails when it is out of date); [docs/README.md](docs/README.md) indexes them.

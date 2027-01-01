@@ -45,8 +45,8 @@ $ pp statement 2025-12-31 --accounts "PEA,Broker cash"
   use yet: reports are welcome.
 - [Portfolio Performance](https://www.portfolio-performance.info) installed. pp-cli finds it in the usual install
   folders (`%LOCALAPPDATA%\Programs\PortfolioPerformance` on Windows, `/Applications/PortfolioPerformance.app` on
-  macOS, `~/.local/share/portfolio` or `/opt/portfolio` on Linux); otherwise set `PP_PLUGINS` to the `plugins`
-  folder of your installation.
+  macOS, `~/.local/share/portfolio`, `/opt/portfolio` or the AUR package on Linux); otherwise set `PP_PLUGINS`
+  to the `plugins` folder of your installation.
 - Java 21 or newer. The Windows installer and the macOS app of PP include one, which pp-cli uses; on Linux install
   one (`sudo apt install openjdk-21-jre-headless`) or set `PP_JAVA` to a `java` executable.
 - Plain `.xml` PP files (not the encrypted or zipped `.portfolio` format).
